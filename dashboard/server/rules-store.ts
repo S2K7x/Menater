@@ -7,6 +7,16 @@
  * alone, months later, by someone without the console open. A history written
  * outside the transaction is a history that disagrees with the table the first
  * time something fails halfway.
+ *
+ * NOTHING HERE READS IT, AND THAT IS THE DESIGN. The question the history
+ * answers has to be answerable "from the database alone, by someone who no
+ * longer has the console open" (`sql/30-tuning.sql`), so the reader is `psql`:
+ * the schema keeps the index that serves exactly that query
+ * (`soc_tuning_history_rule (rule_id, changed_at DESC)`) and the `GRANT SELECT`
+ * that lets the application role run it. A `history()` method lived here with
+ * no caller, no route and no screen for its whole life; it is gone, and
+ * `rules-store.test.ts` is what pins both halves — the three writes, and the
+ * absence of a read.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -170,15 +180,5 @@ export class RuleStore {
       'UPDATE soc_tuning_rule SET match_count = match_count + 1, last_matched_at = now() WHERE id = $1',
       [id],
     );
-  }
-
-  async history(id: string, limit = 50): Promise<Array<Record<string, unknown>>> {
-    const res = await this.pool.query(
-      `SELECT change, snapshot, changed_at, changed_by
-         FROM soc_tuning_rule_history WHERE rule_id = $1
-        ORDER BY changed_at DESC LIMIT $2`,
-      [id, limit],
-    );
-    return res.rows;
   }
 }

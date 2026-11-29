@@ -2730,6 +2730,99 @@ holds the door on irreversible actions.
 
 ## 7. Known technical debt
 
+### ~~The record of who silenced what: three write paths with no test, and a reader with no caller~~ — closed 2026-11-29
+
+`soc_tuning_rule_history` is this product's answer to *"who silenced this alert
+class, when, and why"*. `sql/30-tuning.sql` calls it *"not optional"* and argues
+it with more force than it argues the audit log — *"an audit row records what
+the pipeline decided, this records what a person decided it should stop
+deciding"* — R2 states the guarantee (*a rule can be deleted; the record that it
+existed cannot*), and `rules-store.ts`'s header states the mechanism: every
+write appends to it IN THE SAME TRANSACTION, because *"a history written outside
+the transaction is a history that disagrees with the table the first time
+something fails halfway"*.
+
+**Three headers, a `GRANT`, and nobody's assertion.** Measured before anything
+was written: `soc_tuning_rule_history` appeared in **one line** of the console's
+139 test files, and it was a comment. No test drove `create`, `update` or
+`remove` — the route tests above them stop at `normalizeRuleInput`'s refusals,
+and `rules-match.test.ts` is about evaluation. A regression there is invisible
+by construction: the rule write still succeeds, the console still lists the
+rule, and the only thing missing is the line saying who wrote it — found months
+later by the one reader this table has.
+
+`server/rules-store.test.ts` holds **15 claims**, and the mutations that say
+they are load-bearing are in `NIGHTLY_LOG.md`'s table: the history INSERT moved
+after `COMMIT`, a snapshot taken from the caller instead of the `RETURNING`
+row, a missing `ROLLBACK`, `remove`'s snapshot written after its `DELETE`, a
+`try`/`catch` around the history so *"the deletion matters more"*, an unknown id
+writing a `deleted` line, a client never released, and `noteMatch` opening a
+transaction on the ingestion path — **11 mutations, 11 killed**.
+
+**A pool double is the instrument, and the reason is a boundary rather than
+convenience.** Atomicity is PostgreSQL's property and re-testing it would be
+testing the wrong thing; what is ours is the wire — both writes on ONE pooled
+client between `BEGIN` and `COMMIT`, a `ROLLBACK` before the second can stand
+alone, the client released either way. A real server cannot show the first of
+those, because with a pool in front of it nothing in the SQL says which
+connection ran what.
+
+**And `RuleStore.history` is deleted.** Eight lines, no caller, no route, no
+screen, carried in the standing leads for six consecutive nights, and left
+alone on 11-08 as *"a missing screen, not residue"*. What changes that reading
+is where the intention actually lives: `sql/30-tuning.sql` keeps the index that
+serves exactly that query (`soc_tuning_history_rule (rule_id, changed_at
+DESC)`) and the `GRANT SELECT` that lets the application role run it from
+`psql`, which is the reader the schema's own header asks for. So the deletion
+removes no intention — unlike `forgetCursor`, which is the only artifact of
+its one — and the test pins the decision in both directions: nothing under
+`server/` reads, updates, deletes or truncates that table, and three `INSERT`s
+remain, in one file. If a screen for it is ever built, that test is what has to
+change, in the same diff as the screen.
+
+**What stays open.**
+
+- **The two timestamps the route composes and the INSERT discards.** `TuningRule`
+  requires `created_at` and `updated_at`, so `routes/rules.ts` builds
+  `{ ...shaped, created_at: now, updated_at: now }` — and `create`'s statement
+  passes neither, because the columns default to `now()` on the server. Two
+  fields written by a caller and read by nothing, which is the family above in
+  miniature. It is harmless (the database's clock is the right one) and it is
+  what makes *the snapshot is the row, not the argument* observable, so the test
+  leans on it rather than fixing it.
+- **The member sweep this file used to ask for should not be built.** See the
+  measurement below.
+
+### The family of declarations with writers and no readers has no ruler — measured 2026-11-29
+
+`dead-exports.test.ts` sweeps top-level exports and its header used to end by
+saying that interface FIELDS and class METHODS *"need a type-aware pass, not a
+regex"*. Measured while closing the entry above, so that nobody builds it on
+that sentence:
+
+An equivalent pass over class methods and interface/type members — the
+TypeScript AST, every `PropertyAccessExpression`, destructuring and
+string-literal element access counted as a READ, object-literal keys as a
+WRITE — reports **2 methods and 36 members** over the same corpus (66 methods
+and 1,314 members declared), and **`RuleStore.history` is not among them**: the
+name collides with `window.history`, read 18 times in `app-routing.test.tsx`.
+Both methods it does report are React error-boundary statics (`SectionBoundary`)
+that React itself calls, i.e. false positives.
+
+**A type checker does not fix the other direction either.** This engine reads
+fields through dotted STRING paths: `fromNode('request', 'discord.embeds')` in
+`workflows/routing.ts` is the only reader of `ApprovalRequest.discord`, and no
+resolver follows a string. Several of the 36 are wire-contract fields whose
+reader is a browser, an auditor or a `JSON.stringify`, which no property-access
+sweep can see as a read.
+
+So the honest statement is that **this family has no ruler** — its five
+instances were each found by reading, which is why three of them sat in the
+standing leads for weeks. A sweep with 38 entries, of which the known-live one
+is absent, is the *instrument that reads the reassuring answer* this project has
+now recorded five times. What would work is per-shape and manual: a field on a
+payload type, traced to the screen or tool that renders it.
+
 ### ATT&CK tagging is linear in a field with no upper bound — found 2026-11-27
 
 Measured while looking for the subject above, and left alone because the only
@@ -3638,15 +3731,19 @@ the open question is whether a *« still to handle »* filter was meant to exist
 
 **What stays open.**
 
-- **`RuleStore.history` is the only reader of `soc_tuning_rule_history`, and it
-  has no caller.** Three write paths fill that table on every rule change, so
-  the history is written and reachable from nowhere — a missing screen, not
-  residue, which is why it was not touched. It is also **outside this guard**:
-  the sweep sees top-level exports, and a class method is not one.
+- ~~**`RuleStore.history` is the only reader of `soc_tuning_rule_history`, and
+  it has no caller.**~~ **Closed 2026-11-29**, as the deletion this list called
+  *a missing screen, not residue*: the intention is in the schema (an index
+  built for that query, and the `GRANT SELECT` that runs it from `psql`), not
+  in eight lines of unreachable TypeScript. See the entry at the top of this
+  section — and the table's three WRITE paths, which had no test at all, now
+  have one.
 - **The ruler's blind spot is the interesting half, and it is where four of the
-  five instances lived.** Interface FIELDS and class METHODS need a type-aware
-  pass rather than a regex. The guard says so in its own header instead of
-  implying a coverage it does not have.
+  five instances lived** — but *"interface FIELDS and class METHODS need a
+  type-aware pass rather than a regex"* was a guess, and it is measured wrong.
+  A member sweep reports 38 entries, misses the one live instance and cannot
+  follow this engine's dotted string paths. The entry at the top of this
+  section carries the numbers; the conclusion is that the family has no ruler.
 - **`sql/10-engine.sql` still creates `soc_variable` and
   `soc_variable_history` and GRANTs on both**, now with no code at all behind
   them. Removing them from the schema is a product decision and it only reaches

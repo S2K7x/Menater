@@ -84,11 +84,26 @@
  *
  * It sees top-level `export function|const|let|class` and nothing else. So
  * interface FIELDS and class METHODS are outside it — and FOUR of the five
- * instances listed at the top of this file were fields. There is a live one
- * today: `RuleStore.history` is the only reader of `soc_tuning_rule_history`,
- * a table three write paths fill on every rule change, and it has no caller —
- * so the history is written and reachable from nowhere. Catching that needs a
- * type-aware pass, not a regex, and this file does not pretend to be one.
+ * instances listed at the top of this file were fields. The live one this
+ * header used to name, `RuleStore.history`, is gone (2026-11-29): it was the
+ * only reader of `soc_tuning_rule_history` and had no caller, and the decision
+ * is pinned in `rules-store.test.ts` rather than here, because what matters
+ * about that table is not the absence of a reader but the three writes.
+ *
+ * MEASURED while closing it, so that the next night does not build the sweep
+ * this paragraph used to ask for: an equivalent pass over class methods and
+ * interface members — the TypeScript AST, every `PropertyAccessExpression`,
+ * destructuring and string element access counted as a READ and object-literal
+ * keys as a WRITE — reports **2 methods and 36 members** over the same corpus,
+ * and `RuleStore.history` was **not among them**. The name collides with
+ * `window.history`, read 18 times in `app-routing.test.tsx`; both methods it
+ * does report are React error-boundary statics React itself calls. A type
+ * checker does not fix the over-reporting either, because this engine reads
+ * fields through dotted STRING paths — `fromNode('request', 'discord.embeds')`
+ * is why `ApprovalRequest.discord` is on that list of 36 and is live. So the
+ * honest statement is not "a type-aware pass would catch it": it is that this
+ * family has no ruler, its instances are found by READING, and that is why
+ * three of them sat in `NIGHTLY_LOG.md`'s standing leads for weeks.
  * ============================================================================
  */
 
