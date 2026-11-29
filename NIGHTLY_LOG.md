@@ -4,6 +4,235 @@
 written in this repository is English. The French entries below are kept as
 they were — they are memory about live code, and rewriting them would lose it.*
 
+## 2026-11-29 — Sunday · Maintenance and state of the project
+
+**Subject**: **the record of who silenced what had three write paths and no
+test, and its only reader had no caller.** `soc_tuning_rule_history` is this
+product's answer to *« who silenced this alert class, when, and why »*;
+`sql/30-tuning.sql` calls it **not optional**, `ROADMAP` R2 states the
+guarantee, and `rules-store.ts`'s header states the mechanism — every write
+appends to it IN THE SAME TRANSACTION. Measured before writing anything:
+`soc_tuning_rule_history` appeared in **ONE line** of the console's 139 test
+files, and it was a comment. Nothing drove `create`, `update` or `remove`.
+
+**Result**: PR opened on `claude/sleepy-volta-ney7ts`. One new test file
+(`server/rules-store.test.ts`, **15 claims**, 1 red on unmodified `main`), one
+production file from which nine lines were REMOVED (`rules-store.ts`:
+`history()`, plus a header paragraph saying why nothing here reads that table),
+one test header corrected (`dead-exports.test.ts` — it named the deleted method
+as its live blind-spot instance), plus `ROADMAP.md` (one § 7 entry closed, one
+§ 7 measurement entry opened, two bullets of the 11-08 entry settled),
+`CLAUDE.md` (one traps row, the two suite counts) and this journal. **+15
+tests** — console 2072 → **2087**, and **2120** with a real PostgreSQL 16.15,
+measured rather than derived. No screen, no CSS, no class name, no colour, no
+catalogue key, no route, no SQL, no dependency, no string an operator reads.
+The built bundle and both stylesheets are **byte-identical** to the baseline
+(same three hashes). VulnPipe untouched; its suite was run anyway (480 passed).
+
+**Note on the branch name.** `NIGHTLY.md` § 5 asks for
+`claude/nightly-YYYY-MM-DD-subject`; this session was handed
+`claude/sleepy-volta-ney7ts` with an instruction not to push anywhere else, as
+every session since 09-12 was. The `claude/` prefix — the part NIGHTLY.md calls
+mandatory — holds either way. **Eighty-first entry saying so**; it is a line in
+the routine's configuration, not a thing a night can fix.
+
+**Why this subject.** The calendar rule did not preempt: the baseline at
+`92f3fb2` (= `origin/main`), after `npm ci` on both halves, was typecheck **0
+errors**, console **2072 passed | 1 skipped**, VulnPipe **480 passed**, a clean
+build, **0 npm vulnerabilities on both halves**, and **no PR open** — so the
+dependency half of a Sunday was already done and `NIGHTLY.md` forbids a bump
+without a known vulnerability. That leaves the documentation half, and last
+Sunday's own recommendation list had this at (2): *« `RuleStore.history`, as a
+deliberate deletion, which is a Thursday and should be taken even though it is
+not sharp »*. It turned out to be sharper than the deletion: the half that was
+missing was not the reader, it was any test at all on the three paths that
+WRITE.
+
+**What I learned that is written nowhere else.**
+
+1. **The family of declarations with writers and no readers HAS NO RULER, and
+   the sentence promising one was a guess.** `dead-exports.test.ts` ended with
+   *« interface FIELDS and class METHODS need a type-aware pass, not a
+   regex »*, and `ROADMAP` § 7 repeated it. Built as a probe — the TypeScript
+   AST, every `PropertyAccessExpression`, destructuring and string-literal
+   element access counted as a READ, object-literal keys as a WRITE — it
+   reports **2 methods and 36 interface/type members** of **66 methods and
+   1,314 members** declared, and **`RuleStore.history` is NOT among them**: the
+   name collides with `window.history`, read **18 times** in
+   `app-routing.test.tsx`. Both methods it does report are React
+   error-boundary statics (`SectionBoundary.getDerivedStateFromError`,
+   `componentDidCatch`) that React itself calls. **A type checker does not fix
+   the other direction either**, which is the part worth carrying: this engine
+   reads fields through dotted STRING paths, and
+   `fromNode('request', 'discord.embeds')` in `workflows/routing.ts` is the
+   ONLY reader of `ApprovalRequest.discord` — no resolver follows a string.
+   Several more of the 36 are wire-contract fields whose reader is a browser,
+   an auditor or a `JSON.stringify`. So a sweep of 38 entries that misses the
+   known-live one is the *instrument that reads the reassuring answer*, a fifth
+   time; the honest statement is that this family is found by READING.
+2. **A guarantee whose only enforcement is a comment is not enforced — and this
+   one fails invisibly.** Three documents agreed about the transaction and none
+   of them was a test. The failure mode is the one this product exists to
+   expose: the rule write succeeds, the console lists the rule, and the only
+   thing missing is the line saying who wrote it, found months later by the one
+   reader this table has. Mutation says exactly what was unprotected, and all
+   eleven were green before this file existed.
+3. **A pool double is the right instrument here, and the reason is a boundary,
+   not convenience.** Atomicity is PostgreSQL's property; re-testing it against
+   a real server would be testing the wrong thing. What is OURS is the wire —
+   both writes on ONE pooled client between `BEGIN` and `COMMIT`, a `ROLLBACK`
+   before the second can stand alone, the client released either way — and a
+   real server **cannot** show the first of those, because with a pool in front
+   of it nothing in the SQL says which connection ran what.
+4. **`create` and `update` hold byte-identical blocks, so two of my mutations
+   were refused rather than run.** The harness prints *BROKEN MUTATION:
+   pattern occurs 2 times* and restores, which is the fifth shape in this
+   repository's ruler family (after restoring from the index, a mutation that
+   did not parse, a pattern gone stale, and a compound mutation half-applied).
+   Re-anchored to reach `async update`, both are RED. A pattern that matches
+   twice is not a survivor and not a finding.
+5. **The route composes two timestamps the INSERT discards**, found by the
+   typecheck rather than by reading: `TuningRule` requires `created_at` and
+   `updated_at`, so `routes/rules.ts` builds
+   `{ ...shaped, created_at: now, updated_at: now }` — and `create`'s statement
+   passes neither, because the columns default to `now()` on the server. It is
+   harmless (the database's clock is the right one) and it is what makes *the
+   snapshot is the row, not the argument* observable at all, so the test leans
+   on it. Named in § 7 rather than fixed.
+6. **My own floor was a number reasoned instead of measured**: the walk's floor
+   comment said *« 108 non-test modules under `server/` »* where there are
+   **77**, and the assertion itself caught it. In a repository whose § 7
+   carries a row about exactly that.
+7. **The comment strip in the new test SURVIVES its mutation**, measured, and
+   the note beside it says so instead of implying a test stands behind it —
+   every claim in that block matches a SQL verb in front of the table name, and
+   no comment under `server/` carries one. Kept for `dead-exports.test.ts`'s
+   stated reason: a comment is not a statement, and a header saying *« we used
+   to SELECT … FROM this table »* is one edit away.
+8. **Why the deletion is right where `forgetCursor`'s is not.** 11-08 left this
+   method alone as *« a missing screen, not residue »* — the reason
+   `forgetCursor` sits in `KEPT`. The difference is where the intention lives:
+   `sql/30-tuning.sql` holds an index built for exactly that query
+   (`soc_tuning_history_rule (rule_id, changed_at DESC)`) and the `GRANT
+   SELECT` that runs it from `psql`, which is the reader the schema's own
+   header asks for. So the deletion removes no intention, and `forgetCursor` is
+   still the only artifact of its own.
+
+**Do not redo.**
+
+- **Do not build the member sweep.** Learning 1: it misses the one live
+  instance and cannot follow a dotted string path. The numbers are in § 7 so
+  nobody re-derives them.
+- **Do not delete `soc_tuning_rule_history` or its `GRANT SELECT`.** Last
+  Sunday's recommendation said *« as a deliberate deletion with its `sql/`
+  table »* and that half is wrong: the table has three live writers and is the
+  stated governance record (R2, and `sql/30-tuning.sql`'s header). `psql` is
+  its reader by design. Deleting it would reopen an architecture decision,
+  which `NIGHTLY.md` forbids a night from doing.
+- **Do not replace the pool double with a real database here.** Learning 3: a
+  real server cannot say which connection ran a statement, which is the claim.
+  The store contract's Postgres half is where real-server behaviour belongs.
+- **Do not take a mutation pattern from `create` or `update` without an anchor
+  that reaches outside the method.** Learning 4.
+
+**Found and NOT fixed, with why.**
+
+- Learning 5, the two discarded timestamps. One subject a night, and the test
+  depends on the discard.
+- **36 interface/type members report as unread and most of them are not.** The
+  list is in the probe's output, not in the repository: publishing it as a
+  TODO would be publishing 36 leads of which the ones I spot-checked
+  (`ApprovalRequest.discord`, `AuditRow.human_approver`) are live. What is
+  worth a future night is the opposite shape — one payload type at a time,
+  traced to the screen or the tool that renders it.
+- **Standing leads, re-checked tonight**: the relay's missing deadline (§ 7,
+  measured on 11-04: a GET whose answer never comes is **still open after 400
+  s**, on all four shapes) — **this is now the sharpest non-J0 item, since
+  tonight took the one that held that title for six nights**;
+  `secretMatches`'s comment claiming a digest it does not compute;
+  `connectionString(false)` with no caller; `finding_id` travelling unfenced;
+  the wrong-SHAPE fallback reported as `fallback_api_unavailable`; `schemas/`
+  and `slack/` at the repository root; `.soc-warn-note` as a `<span>` on one
+  Settings field; `var(--accent)` as text failing WCAG 1.4.3 on three themes;
+  the French comments under `server/engine/`; `VulnPipe/src`'s 180 flagged
+  literals; the ATT&CK tagging cost over an uncapped `raw_log` (§ 7 says it is
+  a human's call about how much of a log an inferred tag may read).
+
+**State of the week** (11-23 → 11-29, seven nights, six PRs merged):
+
+Read off `git log`, not from memory:
+
+| Night | Subject | Landed |
+|---|---|---|
+| 11-23 | J0.8 — the one case whose origin IS a piece of code, and nobody named it | #111 |
+| 11-24 | The MCP endpoint's rebinding guard compared two headers the caller sends | #112 |
+| 11-25 | `npm test` wrote into the database of whatever console was running | #113 |
+| 11-26 | A translation pass that stopped mid-sentence, and the catalogue that could not see it | #114 |
+| 11-27 | Two nodes that share an id, and a projection that is a flat set of ids | #115 |
+| 11-28 | The Rules tab skipped a heading level in every state you click into | #116 |
+| 11-29 | This one | — |
+
+**What moved.** The week's shape is **guards that were written for the path
+somebody was looking at**: a rebinding guard that compared two headers the
+attacker supplies, a suite isolation lock that covered three sinks and not the
+fourth, a projection keyed on a node id two workflows share, a translation pass
+that stopped at the catalogue, five heading sweeps that walked destinations and
+not states, and tonight a transaction nobody asserted. Six of the seven are the
+same sentence — *the mirror of a rule is not the rule* — which this journal has
+now recorded more often than any other finding, and the thing they share is
+that each rule was CORRECT about what it named.
+
+**What is stuck.** The relay's missing deadline, measured on 11-04 and standing
+since: a GET whose answer never arrives holds both sockets **for ever**, on all
+four shapes, because Node's `requestTimeout` and `headersTimeout` govern
+receiving a request and not waiting for an answer. It has been re-checked three
+Sundays running and nobody has taken it, for the reason `RuleStore.history`
+stayed six nights: it is not sharp, it is just true. It is now the oldest
+measured defect in § 7 with no decision attached to it.
+
+**What I recommend for next week**, in order: (1) the relay deadline — a
+Wednesday or a Thursday, and the fix is `fetchWithDeadline`'s rule applied to
+the one path that bypasses it, with the four measured shapes as the tests;
+(2) `finding_id` travelling unfenced, which is a Tuesday and the only open
+fence in the product; (3) the ATT&CK cost over an uncapped `raw_log` and
+`var(--accent)` as text — **both need a human**, and both have been waiting in
+§ 7 with their measurements for weeks, which is the sort of item a routine
+cannot clear by working harder.
+
+**Verified** (Node 22.23.5, npm 10.9.9, TypeScript 5.9.3, PostgreSQL 16.15;
+every command run and its output read):
+
+| Command | Result |
+|---|---|
+| `npm ci` (both halves) | clean, **0 vulnerabilities** each |
+| baseline typecheck / test / build (console) | **0 errors**, **2072 passed \| 1 skipped** (139 files), clean |
+| baseline `npm test` (VulnPipe) | **480 passed** |
+| the new file against unmodified `main` | **1 failed \| 14 passed** — *« reads it nowhere »*, naming `server/rules-store.ts` |
+| `npm run typecheck` (after) | **0 errors** — and it is what found learning 5: the fixture would not type without the two timestamps the INSERT discards |
+| `npm test` (after) | **2087 passed \| 1 skipped** (**+15**), 140 files, 33.9 s |
+| `npm test` with `MENATER_TEST_PG`, real PostgreSQL 16.15 | **2120 passed \| 0 skipped** — what CI runs |
+| `npm run build` (after) | clean, and **byte-identical**: `index-5L9sra6V.js` 450.65 kB, `index-C1ARtkYd.css` 62.71 kB, same hashes as the baseline |
+| `npm test` (VulnPipe, untouched) | **480 passed** |
+| the new file alone | **186 ms**, no fake timers, no sleep, no database |
+| member-sweep probe (deleted after) | 2 methods / 36 members of 66 / 1,314, and NOT `RuleStore.history` |
+| Mutation pass, 11 mutations + 1 measurement | **11 killed, 0 survivors.** Control green FIRST and LAST, every mutation seen to change its file, every run's collected total compared against the control's |
+
+| Mutation | Result |
+|---|---|
+| CONTROL (unmutated), first AND last | GREEN both times (15/15) |
+| M1 — `create`: the history INSERT moved AFTER `COMMIT` | RED — 2 |
+| M2 — `create`: snapshot taken from the caller, not the `RETURNING` row | RED — 1 |
+| M3 — `create`: no `ROLLBACK` on failure | RED — 1 |
+| M4 — `remove`: the snapshot written AFTER the `DELETE` | RED — 2 |
+| M5 — `remove`: a failing history swallowed, *« the deletion matters more »* | RED — 1 |
+| M6 — `update`: no `rowCount` guard, so an unknown id writes a history line | RED — 1 |
+| M7 — `create`: the client is never released | RED — 1 |
+| M8 — `noteMatch`: opens a transaction on the ingestion path | RED — 1 |
+| M9 — the deleted reader comes back | RED — 1 (this is the one that covers the deletion) |
+| M10 — `update` stops recording the change | RED — 3 |
+| M11 — a route reads the history (so the rule is not scoped to one file) | RED — 1 |
+| M12 — the test keeps comments (a MEASUREMENT, not a product mutation) | **SURVIVES** — learning 7 |
+
 ## 2026-11-28 — Saturday · Interface, clarity, accessibility
 
 **Subject**: **the Rules tab skipped a heading level in every state you click
@@ -724,7 +953,7 @@ coordinates with the schema `docker/init-db.sh` applies.** One `npm test`:
   text failing WCAG 1.4.3 on three themes. **The two environment-dependent
   tests are no longer among them** — that is tonight's subject.
 
-**Verified** (Node 22.23.5, npm 10.9.9, PostgreSQL 16.14; every command run and
+**Verified** (Node 22.23.5, npm 10.9.9, PostgreSQL 16.15; every command run and
 its output read):
 
 | Command | Result |
