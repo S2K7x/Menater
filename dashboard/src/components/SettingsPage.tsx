@@ -48,7 +48,6 @@ type Draft = {
   webhookSecret: string;
   tunnelToken: string;
   tunnelHostname: string;
-  pipeline: Settings['pipeline'];
   cons: Settings['console'];
   /**
    * NOT `Settings['assistant']`: that carries `mcpTokenSet`, a DISPLAY flag.
@@ -98,13 +97,20 @@ const DB_PRESETS: Record<'local' | 'supabase' | 'custom', (d: Draft['db']) => Dr
   custom: (d) => ({ ...d, preset: 'custom' }),
 };
 
-const EFFECT_CLASS: Record<'immediate' | 'restart' | 'manual', string> = {
+/*
+  TWO KINDS, AND THERE IS NO THIRD ANY MORE. `restart` was carried by the
+  Pipeline section alone, and that section was the n8n era: you restarted the
+  instance to pick up its environment. The built-in engine re-reads the
+  pipeline variables on every run, so nothing in this console now needs a
+  restart to apply — and a vocabulary entry no setting can carry is dead code
+  that looks load-bearing.
+*/
+const EFFECT_CLASS: Record<'immediate' | 'manual', string> = {
   immediate: 'soc-pill soc-pill-ok',
-  restart: 'soc-pill soc-pill-warn',
   manual: 'soc-pill soc-pill-info',
 };
 
-function Effect({ kind }: { kind: 'immediate' | 'restart' | 'manual' }) {
+function Effect({ kind }: { kind: 'immediate' | 'manual' }) {
   const { c } = useI18n();
   return <span className={EFFECT_CLASS[kind]}>{c.settings.effects[kind]}</span>;
 }
@@ -257,13 +263,21 @@ function TestButton({
 }
 
 /**
- * Les six domaines des Réglages.
+ * The areas of the Settings page.
  *
- * L'ORDRE SUIT LE COÛT DE L'ERREUR, pas l'ordre alphabétique : la connexion
- * d'abord (sans elle rien ne s'affiche), le pipeline avant la console (l'un
- * engage des actions de sécurité, l'autre le confort de lecture).
+ * THE ORDER FOLLOWS THE COST OF GETTING IT WRONG, not the alphabet: the lock
+ * and the database first (without the second, nothing is displayed at all),
+ * then what the console knows about the estate, then the keys, then reading
+ * comfort.
+ *
+ * There is no `pipeline` area. What the pipeline DOES — watch-only mode, the
+ * chat channels, the two endpoints, the TTL and the three error-window
+ * numbers — is the pipeline variables, and they are edited where the engine
+ * reads them: Ingestion → Pipeline. The copy that used to sit here wrote a
+ * `config.pipeline` block nothing consulted; see the traps table in
+ * `CLAUDE.md`.
  */
-type SettingsSection = 'access' | 'database' | 'pipeline' | 'console' | 'ingestion' | 'inventory' | 'credentials' | 'assistant' | 'mcp' | 'code';
+type SettingsSection = 'access' | 'database' | 'console' | 'ingestion' | 'inventory' | 'credentials' | 'assistant' | 'mcp' | 'code';
 
 /**
  * J0.3 — one row of the service inventory, as the form holds it.
@@ -407,7 +421,6 @@ export function SettingsPage({
       authEnabled: p.settings.auth.enabled,
       authPassword: '',
       db: { ...p.settings.database, password: '' },
-      pipeline: { ...p.settings.pipeline },
       cons: { ...p.settings.console },
       assistant: {
         enabled: p.settings.assistant.enabled,
@@ -456,7 +469,6 @@ export function SettingsPage({
         assistant: draft.assistant,
         auth: { enabled: draft.authEnabled, password: draft.authPassword },
         database: effectiveDb(draft.db, payload.settings),
-        pipeline: draft.pipeline,
         webhook: { mode: draft.webhookMode, secret: draft.webhookSecret },
         tunnel: { token: draft.tunnelToken, hostname: draft.tunnelHostname },
         // Wrapped, and not sent as a bare array: `config.json`'s merge spreads
@@ -543,7 +555,6 @@ export function SettingsPage({
     // out.
     JSON.stringify({ ...db, password: undefined }) !==
       JSON.stringify({ ...s.database, password: undefined }) ||
-    JSON.stringify(draft.pipeline) !== JSON.stringify(s.pipeline) ||
     JSON.stringify(draft.cons) !== JSON.stringify(s.console) ||
     draft.assistant.enabled !== s.assistant.enabled ||
     draft.assistant.provider !== s.assistant.provider ||
@@ -567,7 +578,6 @@ export function SettingsPage({
   const sections: SectionTabItem<SettingsSection>[] = [
     { id: 'access', label: st.auth.title, icon: 'lock', hint: st.effects.immediate },
     { id: 'database', label: st.database.title, icon: 'database', hint: st.effects.manual },
-    { id: 'pipeline', label: st.pipeline.title, icon: 'shield', hint: st.effects.restart },
     { id: 'console', label: st.console.title, icon: 'sliders', hint: st.effects.immediate },
     { id: 'ingestion', label: st.ingestion.title, icon: 'chain', hint: st.effects.immediate },
     // Next to Ingestion, and before the keys: both answer "what does this
@@ -773,92 +783,6 @@ export function SettingsPage({
         <div style={{ marginTop: 14 }}>
           <CopyBlock label={st.database.applySchema} text={psql} />
         </div>
-      </section>
-
-      </SectionPanel>
-
-      {/* ---------------- Pipeline ---------------- */}
-      <SectionPanel id="pipeline" active={section === 'pipeline'}>
-      <section className="soc-panel">
-        <div className="soc-panel-head">
-          <div>
-            <span className="soc-kicker">{st.pipeline.kicker}</span>
-            <h2>{st.pipeline.title}</h2>
-          </div>
-          <Effect kind="restart" />
-        </div>
-        <CheckField
-          checked={draft.pipeline.shadowMode}
-          onChange={(v) => set({ pipeline: { ...draft.pipeline, shadowMode: v } })}
-        >
-          <b>{st.pipeline.shadowLabel}</b> — {st.pipeline.shadowHelp}
-        </CheckField>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '0 14px' }}>
-          {([
-            ['slackApproval', st.pipeline.slackApproval],
-            ['slackEscalation', st.pipeline.slackEscalation],
-            ['slackWarnings', st.pipeline.slackWarnings],
-            ['slackCritical', st.pipeline.slackCritical],
-          ] as const).map(([key, label]) => (
-            <label className="soc-field" key={key}>
-              <span>{label}</span>
-              <input
-                value={draft.pipeline[key]}
-                onChange={(e) => set({ pipeline: { ...draft.pipeline, [key]: e.target.value } })}
-              />
-            </label>
-          ))}
-          <label className="soc-field">
-            <span>{st.pipeline.ticketEndpoint}</span>
-            <input
-              value={draft.pipeline.ticketEndpoint}
-              onChange={(e) => set({ pipeline: { ...draft.pipeline, ticketEndpoint: e.target.value } })}
-              placeholder="http://mock/api/ticket"
-            />
-          </label>
-          <label className="soc-field">
-            <span>{st.pipeline.isolationEndpoint}</span>
-            <input
-              value={draft.pipeline.isolationEndpoint}
-              onChange={(e) => set({ pipeline: { ...draft.pipeline, isolationEndpoint: e.target.value } })}
-              placeholder="http://mock/api/isolate"
-            />
-          </label>
-          <label className="soc-field">
-            <span>{st.pipeline.isolationTtl}</span>
-            <input
-              type="number"
-              value={draft.pipeline.isolationTtlMinutes}
-              onChange={(e) => set({ pipeline: { ...draft.pipeline, isolationTtlMinutes: Number(e.target.value) } })}
-            />
-          </label>
-          <label className="soc-field">
-            <span>{st.pipeline.errorWindow}</span>
-            <input
-              type="number"
-              value={draft.pipeline.errorWindowMinutes}
-              onChange={(e) => set({ pipeline: { ...draft.pipeline, errorWindowMinutes: Number(e.target.value) } })}
-            />
-          </label>
-          <label className="soc-field">
-            <span>{st.pipeline.errorThreshold}</span>
-            <input
-              type="number"
-              value={draft.pipeline.errorSystemicThreshold}
-              onChange={(e) => set({ pipeline: { ...draft.pipeline, errorSystemicThreshold: Number(e.target.value) } })}
-            />
-          </label>
-          <label className="soc-field">
-            <span>{st.pipeline.errorSuppress}</span>
-            <input
-              type="number"
-              value={draft.pipeline.errorSuppressMinutes}
-              onChange={(e) => set({ pipeline: { ...draft.pipeline, errorSuppressMinutes: Number(e.target.value) } })}
-            />
-          </label>
-        </div>
-
       </section>
 
       </SectionPanel>

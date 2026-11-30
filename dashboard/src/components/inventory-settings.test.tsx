@@ -52,13 +52,6 @@ const payload = (entries: InventoryEntry[]): SettingsPayload =>
         preset: 'local', host: 'localhost', port: 5432, database: 'menater',
         user: 'n8n_soc', ssl: false, passwordSet: false,
       },
-      pipeline: {
-        shadowMode: true,
-        slackApproval: '', slackEscalation: '', slackWarnings: '', slackCritical: '',
-        ticketEndpoint: '', isolationEndpoint: '',
-        isolationTtlMinutes: 60,
-        errorWindowMinutes: 60, errorSystemicThreshold: 5, errorSuppressMinutes: 30,
-      },
       assistant: {
         enabled: true, provider: 'openrouter', model: '', maxSteps: 6,
         mcpEnabled: false, mcpTokenSet: false,

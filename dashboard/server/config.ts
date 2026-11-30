@@ -158,20 +158,6 @@ export interface AppConfig {
     mcpToken: string;
   };
 
-  pipeline: {
-    shadowMode: boolean;
-    slackApproval: string;
-    slackEscalation: string;
-    slackWarnings: string;
-    slackCritical: string;
-    ticketEndpoint: string;
-    isolationEndpoint: string;
-    isolationTtlMinutes: number;
-    errorWindowMinutes: number;
-    errorSystemicThreshold: number;
-    errorSuppressMinutes: number;
-  };
-
   /**
    * J0.3 — which repository runs on which machine. See `inventory.ts`.
    *
@@ -292,19 +278,6 @@ function defaults(): AppConfig {
       maxSteps: 6,
       mcpEnabled: false,
       mcpToken: env('MENATER_MCP_TOKEN') ?? '',
-    },
-    pipeline: {
-      shadowMode: true,
-      slackApproval: '#soc-approvals',
-      slackEscalation: '#soc-escalation',
-      slackWarnings: '#soc-automation-warnings',
-      slackCritical: '#soc-automation-critical',
-      ticketEndpoint: '',
-      isolationEndpoint: '',
-      isolationTtlMinutes: 60,
-      errorWindowMinutes: 60,
-      errorSystemicThreshold: 5,
-      errorSuppressMinutes: 30,
     },
     // Empty, and it has to stay empty: this table is what somebody knows about
     // their own estate. A sample entry here would be a machine the console
@@ -512,10 +485,6 @@ export function saveConfig(patch: any): AppConfig {
   next.console.refreshSeconds = Math.min(3600, Math.max(5, Number(next.console.refreshSeconds) || 20));
   next.console.executionWindow = Math.min(500, Math.max(20, Number(next.console.executionWindow) || 120));
   next.database.port = Math.min(65535, Math.max(1, Number(next.database.port) || 5432));
-  next.pipeline.isolationTtlMinutes = Math.max(1, Number(next.pipeline.isolationTtlMinutes) || 60);
-  next.pipeline.errorWindowMinutes = Math.max(1, Number(next.pipeline.errorWindowMinutes) || 60);
-  next.pipeline.errorSystemicThreshold = Math.max(1, Number(next.pipeline.errorSystemicThreshold) || 5);
-  next.pipeline.errorSuppressMinutes = Math.max(0, Number(next.pipeline.errorSuppressMinutes) || 30);
   // A step cap of 40 is not a power user's choice, it is a runaway bill. A cap
   // of 0 is an assistant that can never look anything up, which reads as
   // "the assistant is broken".
@@ -581,7 +550,6 @@ export function publicView() {
     inventory: c.inventory,
     auth: { enabled: c.auth.enabled, passwordSet: c.auth.hash !== '' },
     database: { ...c.database, password: undefined, passwordSet: c.database.password !== '' },
-    pipeline: c.pipeline,
     assistant: {
       enabled: c.assistant.enabled,
       provider: c.assistant.provider,

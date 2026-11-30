@@ -235,12 +235,6 @@ const SETTLED = (): SettingsPayload => ({
       preset: 'local', host: 'postgres', port: 5432,
       database: 'menater', user: 'menater', ssl: false, passwordSet: true,
     },
-    pipeline: {
-      shadowMode: true,
-      slackApproval: '', slackEscalation: '', slackWarnings: '', slackCritical: '',
-      ticketEndpoint: '', isolationEndpoint: '', isolationTtlMinutes: 60,
-      errorWindowMinutes: 60, errorSystemicThreshold: 5, errorSuppressMinutes: 30,
-    },
     variables: {},
     ingestion: { sources: [], policy: { delivery: 'hybrid', fastLane: ['critical', 'high'] } },
     assistant: {

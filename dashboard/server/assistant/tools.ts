@@ -36,9 +36,9 @@
  * ============================================================================
  */
 
-import { getConfig, publicView } from '../config.ts';
+import { publicView } from '../config.ts';
 import { describeCredentials } from '../credentials.ts';
-import { getRuleStore, ruleDb } from '../runtime.ts';
+import { getRuleStore, pipelineVariables, ruleDb } from '../runtime.ts';
 import { snapshot } from '../snapshot.ts';
 import type { Locale } from '../i18n.ts';
 import { INVENTORY_MATCHES, type AlertCase } from '../../src/lib/types.ts';
@@ -49,6 +49,7 @@ import {
 import type { ToolSpec } from './providers.ts';
 import { GLOSSARY, lookupTerm } from './glossary.ts';
 import { evaluateRules } from '../engine/transforms/tuning.ts';
+import { readShadowMode } from '../engine/transforms/decision.ts';
 
 /**
  * A tool as the model sees it, plus the function that answers it.
@@ -915,7 +916,6 @@ export const TOOLS: AssistantTool[] = [
       + 'database, shadow mode. Says whether a key is SET, never its value.',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
     async run() {
-      const cfg = getConfig();
       const view = publicView();
       const creds = describeCredentials();
       return {
@@ -926,7 +926,22 @@ export const TOOLS: AssistantTool[] = [
           source: c.source,
           where_to_set: 'Settings → Credentials',
         })),
-        shadow_mode: cfg.pipeline.shadowMode,
+        /*
+          READ THROUGH THE ENGINE'S OWN READER, not off a settings field.
+
+          This answers "is this console allowed to act" to a model, and it used
+          to read `cfg.pipeline.shadowMode` — a Settings checkbox the engine
+          does not consult. On an install that had left watch-only through the
+          pipeline variable, it reported `true` and sent the paragraph below
+          with it: "the pipeline decides and records but executes nothing",
+          about a console executing approved containments.
+
+          `readShadowMode` is the function `03-AI-Decision` itself calls, so
+          this is what the NEXT alert will do, fail-safe default included: an
+          absent or unreadable value is watch-only, and only the exact string
+          "false" (or the boolean) leaves it.
+        */
+        shadow_mode: readShadowMode(pipelineVariables()).shadowMode,
         shadow_mode_meaning:
           'In shadow mode the pipeline decides and records but executes nothing. It is the '
           + 'default, and leaving it is gated on the human disagreement rate.',

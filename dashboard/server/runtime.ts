@@ -46,6 +46,24 @@ let engineCache: {
   key: string; engine: Engine; store: PgRunStore; pool: ReturnType<typeof createPool>;
 } | null = null;
 
+/**
+ * The pipeline variables, in the shape the engine reads them.
+ *
+ * ONE SPELLING, AND THAT IS THE POINT. `config.variables` is the only store
+ * that decides what the pipeline does, and it is re-read on every call so a
+ * change made in the interface applies to the next alert with no restart.
+ * Anything that wants to REPORT what the pipeline will do — `get_setup_state`
+ * answers it to a model — has to read the same map the engine will, or it
+ * becomes a second answer able to disagree with the first.
+ *
+ * `config.pipeline` used to be that second answer: eleven fields on a Settings
+ * sub-tab, identical to eleven of these variables down to their defaults, and
+ * read by nothing. See the traps table in `CLAUDE.md`.
+ */
+export function pipelineVariables(): Map<string, unknown> {
+  return new Map<string, unknown>(Object.entries(getConfig().variables));
+}
+
 export function engineKey(): string {
   const db = getConfig().database;
   return `${db.host}:${db.port}/${db.database}/${db.user}/${db.ssl}`;
@@ -66,7 +84,7 @@ export function getEngine(): Engine | null {
   // The variables are re-read ON EVERY CALL: changing them in the interface
   // takes effect at the next execution, with no restart. That is the whole
   // point of the Workflow tab.
-  const vars = () => new Map<string, unknown>(Object.entries(getConfig().variables));
+  const vars = pipelineVariables;
   const now = () => new Date();
 
   const transforms: TransformRegistry = buildRegistry({

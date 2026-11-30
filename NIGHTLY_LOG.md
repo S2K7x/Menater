@@ -4,6 +4,181 @@
 written in this repository is English. The French entries below are kept as
 they were — they are memory about live code, and rewriting them would lose it.*
 
+## 2026-11-30 — Monday · Feature
+
+**Subject**: **eleven settings on one Settings area, and the engine read none
+of them.** `runtime.ts` reads what the pipeline does out of
+`config.variables`; `config.pipeline` was a SECOND store of the same eleven
+facts — watch-only mode, the four chat channels, the ticket and isolation
+addresses, the isolation TTL and the three error-window numbers — each the twin
+of a variable **down to its default value**, and read by the engine nowhere.
+The sharpest of the eleven is the *Watch-only mode* checkbox, i.e. the control
+an operator presses to stop a console that is acting.
+
+**Result**: PR opened on `claude/sleepy-volta-cy6g93`. One new test file
+(`server/pipeline-behaviour-store.test.ts`, **13 claims**, 5 red on unmodified
+code), three production files changed (`config.ts` −32 lines,
+`assistant/tools.ts`, `runtime.ts` +`pipelineVariables()`), one screen area
+deleted (`SettingsPage.tsx` −122 lines net), the catalogue trimmed
+(`i18n/console.ts`), `src/lib/types.ts`, four fixtures cleaned, one test floor
+moved from 9 to 8 with the reason written where it stands. Plus `CLAUDE.md`
+(one traps row, two stale claims, both suite counts), `ROADMAP.md` (C0.49,
+a § 7 entry closed with its open half named, a note on A5) and
+`dashboard/README.md`. **+13 tests** — console 2087 → **2100**, and **2133**
+with a real PostgreSQL 16, measured rather than derived. 218 lines deleted
+against 139 added.
+
+**Note on the branch name.** `NIGHTLY.md` § 5 asks for
+`claude/nightly-YYYY-MM-DD-subject`; this session was handed
+`claude/sleepy-volta-cy6g93` with an instruction not to push anywhere else, as
+every session since 09-12 was. The `claude/` prefix — the part NIGHTLY.md calls
+mandatory — holds either way. **Eighty-second entry saying so**; it is a line
+in the routine's configuration, not a thing a night can fix.
+
+**Why this subject.** The calendar rule did not preempt: the baseline at
+`2c2b139` (= `origin/main`), after `npm ci` on both halves, was typecheck **0
+errors**, console **2087 passed | 1 skipped**, VulnPipe **480 passed**, a clean
+build and **no PR open**. Monday is Feature and J0 outranks everything — and
+J0 is done: J0.1 through J0.8 are all ✅ except J0.4, whose remaining slices
+(reading a scan report, per-system history) are the ones its own entry
+explicitly scopes out as needing a store and a retention policy. So I went to
+the priority order *inside* the theme, where **(2) a real, reproducible bug**
+sits above **(3) a roadmap limitation** — and found one while reading
+`config.ts` next to `runtime.ts` to size A5 (the kill switch). A5 turned out to
+be a feature whose control already existed on screen and did nothing.
+
+**What I learned that is written nowhere else.**
+
+1. **The grep that finds this family is not *who calls this*, it is *which
+   fields of a shared write function are clamped and which are not*.**
+   `saveConfig` bounded four of these eleven numbers
+   (`isolationTtlMinutes`, `errorWindowMinutes`, `errorSystemicThreshold`,
+   `errorSuppressMinutes`) — so a previous pass read this block closely enough
+   to clamp it and never asked whether anything consumed it. The *same* tell
+   found the `ingestion` section that was clamped nowhere (closed 10-29), one
+   § 7 entry above: that one was a gap in the clamps, this one is clamps
+   around a gap. Both are legible as four lines of `saveConfig`.
+2. **Identical defaults are the mechanism, not a coincidence.** Both stores
+   shipped `shadowMode: true`, `#soc-approvals`, `60`, `5`, `30`. A fresh
+   install, a demo and every test fixture therefore AGREE, and the divergence
+   needs somebody to change one — which is why 8 of my 13 claims are green
+   before the fix and only the two non-default shadow values are red. *A
+   default that agrees with the default is the hardest kind to see* was written
+   in this table about the approval deadline; it is the second instance.
+3. **The dead copy was the one with the better prose, which is what makes
+   this family dangerous.** The deleted checkbox's help carried the only
+   statement of the gating rule in the product — *only turn it off once you
+   have measured human disagreement over 50 alerts* — while the live control's
+   help did not. Deleting a duplicate can delete the one true sentence on the
+   subject, so the guidance moved onto the variable's own help. Check what the
+   dead copy KNOWS before removing it.
+4. **`04-Action-Routing` fails the alert when `endpoint.isolation` is set only
+   on the dead screen** — measured, `Variable “endpoint.isolation” is absent. A
+   default invented here would go unnoticed until the next alert.` That is the
+   fail-safe working perfectly and reporting a cause the operator has visibly
+   configured. I had expected a silent wrong-address call; it is louder and
+   more confusing than that.
+5. **The probe's first two runs were broken rulers and read the reassuring
+   answer**, both for the same reason: `RunRecord` and `StepRecord` are
+   **camelCase** (`workflowId`, `nodeId`), and reading `run.workflow_id` gave
+   `undefined` with no error — so my per-step evidence printed nothing and I
+   twice concluded the branch had not been reached. `tsc` is what found it,
+   after the fact, because the probe lived under `scripts/`. **Put a probe
+   where the typecheck can see it.**
+6. **A single-direction run of the probe disagreed with itself across two
+   invocations** and the difference was a variable I had set in one and not the
+   other (`endpoint.isolation`): with it set, the pipeline posts an approval to
+   Slack; without it, `04` fails. Both are "it left watch-only" and they look
+   nothing alike. A probe that configures the world differently between runs is
+   not a before/after.
+7. **The `restart` effect kind had exactly one user and went with it.**
+   Nothing in this console now needs a restart to apply a setting, so the
+   vocabulary is two words. Its catalogue string was *Applies to the next
+   alert* and the save confirmation explained that *« blocks marked “applies to
+   the next alert” are pipeline variables: they are read on every run »* — a
+   sentence that was true of the variables and false of the only block
+   carrying that pill, i.e. the defect describing itself in a user-facing
+   string.
+8. **A real PostgreSQL 16 can be stood up in this environment**, which the
+   11-19 entry established and which is worth repeating with the recipe,
+   because two nights since have derived the gated count instead of measuring
+   it: `useradd` a non-root user (initdb refuses root), `initdb -A trust`,
+   `pg_ctl -o '-p 5432 -k /tmp' start`, `createuser -s menater`,
+   `createdb -O menater menater_test`, then `sql/*.sql` with
+   `-v ON_ERROR_STOP=1 -v app_password=…` as the OWNER (as the application role
+   it is 33 failed on `sql/10-engine.sql`'s deliberate `REVOKE DELETE`).
+   **2133 passed, 0 skipped**, same wall clock.
+
+**Do not redo.**
+
+- **Do not bridge `config.pipeline` onto the variables instead of deleting
+  it.** I considered it and rejected it: it keeps two editors with two
+  vocabularies over one fact (*the same help, printed once per instance*), it
+  needs an eleven-pair mapping somebody has to keep true, and the duplicate was
+  always the inferior copy — the variables editor has the toggle, the
+  warning banner when watch-only is off, per-variable help and pickers for the
+  two enums.
+- **Do not re-add a Settings → Pipeline area as a "shortcut".** If Settings
+  should carry a route to those controls, the answer is navigation (a line, or
+  the SAME variables editor mounted a second time over the SAME store), never
+  a second set of fields. § 7 holds that as a decision for a human.
+- **Do not build A5 as its own switch.** The roadmap row now says so: a kill
+  switch writes `variables['pipeline.shadowMode']` and nothing else. A switch
+  with its own store is the defect this night removed.
+- **Do not trust a probe that reads a journal record by snake_case.** Learning 5.
+
+**Found and NOT fixed, with why.**
+
+- **Discoverability.** Nothing in the product ever pointed at Settings →
+  Pipeline — measured: no guide entry, no glossary entry, no README line, no
+  server string — so the deletion orphans no documentation. What it costs is
+  muscle memory, and whether Settings should carry a route to the variables is
+  a navigation decision I deliberately did not take. § 7 and the PR both say so.
+- **`PUT /api/settings` answers 200 to a body naming a section that no longer
+  exists**, because `merge` iterates the sections of the DEFAULT config and
+  drops anything else. That is how the route has always treated every unknown
+  key, it is not specific to this one, and making it refuse is a separate
+  subject with its own blast radius. The new test pins that such a body changes
+  nothing and is not written to disk.
+- **Standing leads, re-checked tonight**: the relay's missing deadline (§ 7,
+  measured 11-04 — a GET whose answer never comes is still open after 400 s on
+  all four shapes) — **still the sharpest non-J0 item, now four Sundays
+  running**; `secretMatches`'s comment claiming a digest it does not compute;
+  `connectionString(false)` with no caller; `finding_id` travelling unfenced;
+  the wrong-SHAPE fallback reported as `fallback_api_unavailable`; `schemas/`
+  and `slack/` at the repository root; `.soc-warn-note` as a `<span>` on one
+  Settings field; `var(--accent)` as text failing WCAG 1.4.3 on three themes;
+  the French comments under `server/engine/`; `VulnPipe/src`'s 180 flagged
+  literals; the ATT&CK tagging cost over an uncapped `raw_log`; the two
+  timestamps `routes/rules.ts` composes and the INSERT discards.
+
+**Verified** (every command run, every number read off its output):
+
+- `cd dashboard && npm run typecheck` → **0 errors**.
+- `npm test` → **141 files, 2100 passed | 1 skipped** (baseline 2087 | 1).
+- `MENATER_TEST_PG=postgres://menater@localhost:5432/menater_test npm test` →
+  **2133 passed, 0 skipped**, against a real PostgreSQL 16 with `sql/*.sql`
+  applied as the schema owner.
+- `npm run build` → clean. Eager chunk **450.65 → 447.04 kB raw, 131.80 →
+  131.16 kB gzipped**; both stylesheets **byte-identical** (same hash
+  `index-C1ARtkYd.css`).
+- `cd VulnPipe && npm test` → **480 passed** (untouched, run anyway).
+- **Red-before**: the 13 claims driven against unmodified `server/` and `src/`
+  (helper swapped for the expression it wraps, so the claims are the same) →
+  **5 failed | 8 passed**. The 8 are the measurement, not an oversight: three
+  are boundaries claimed on purpose and the rest are the values where the two
+  stores agreed by coincidence.
+- **Mutation**: 7 mutations, **7 killed**, control green FIRST and LAST and the
+  two readings compared, every mutation verified to have changed its file and
+  its collected total compared against the control's — the four ruler failures
+  this journal has recorded (restore from the index, a mutation that does not
+  parse, a pattern gone stale, a compound half-applied) are all guarded.
+- **The screen, in Chromium at 320 / 375 / 1280 px**, served from the real
+  built bundle by `server/api.ts`: 10 tabs / 10 panels → **9 / 9**, one panel
+  per tab both times, no orphan. Tab-bar `scrollWidth` **1577 → 1411** at 320
+  and 375, **2050 → 1819** at 1280 (client 1230). **No horizontal overflow at
+  any width, before or after**; one `h1`, outline `h1 h2 h2` unchanged.
+
 ## 2026-11-29 — Sunday · Maintenance and state of the project
 
 **Subject**: **the record of who silenced what had three write paths and no

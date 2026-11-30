@@ -128,12 +128,6 @@ const SETTINGS = {
       preset: 'local', host: 'localhost', port: 5432, database: 'menater',
       user: 'n8n_soc', ssl: false, passwordSet: false,
     },
-    pipeline: {
-      shadowMode: true, slackApproval: '', slackEscalation: '', slackWarnings: '',
-      slackCritical: '', ticketEndpoint: '', isolationEndpoint: '',
-      isolationTtlMinutes: 60, errorWindowMinutes: 60,
-      errorSystemicThreshold: 5, errorSuppressMinutes: 30,
-    },
     assistant: {
       enabled: true, provider: 'openrouter', model: '', maxSteps: 6,
       mcpEnabled: false, mcpTokenSet: false,
@@ -230,7 +224,11 @@ describe('a tab points at a panel that is really there', () => {
     vi.spyOn(api, 'credentials').mockResolvedValue({ credentials: [] } as never);
     vi.spyOn(api, 'assistantProviders').mockResolvedValue({ providers: [] } as never);
     render(<SettingsPage onChanged={() => {}} />);
-    await waitFor(() => expect(tabs().length).toBe(9));
+    // EIGHT, not nine: the Pipeline area was a duplicate of the pipeline
+    // variables that the engine never read, and it is gone. This number is the
+    // floor that stops the three claims below passing over an empty page, not
+    // a claim of its own.
+    await waitFor(() => expect(tabs().length).toBe(8));
 
     expect(orphanPanels()).toEqual([]);
     expect(danglingControls()).toEqual([]);
