@@ -305,9 +305,15 @@ therefore carries an effect label.
 
 | Effect | Contents |
 |---|---|
-| **Applied immediately** | Access lock, refresh rate, run window, forced demo mode, **pipeline credentials**, code-analysis engines, ingestion |
-| **Next execution** | Slack channels, endpoints, TTLs, thresholds. Pipeline variables, read on every run: a change applies to the next alert with nothing to restart |
+| **Applied immediately** | Access lock, refresh rate, run window, forced demo mode, **pipeline credentials**, the service inventory, code-analysis engines, ingestion, the assistant, MCP |
 | **To copy elsewhere** | Database: local Postgres / Supabase / other presets, reachability test, connection string and ready-to-copy `psql` commands |
+
+**What the pipeline DOES is not configured here.** Watch-only mode, the chat
+channels, the two endpoints, the isolation TTL and the three error-window
+numbers are pipeline variables, and they are edited where the engine reads
+them: **Ingestion → Pipeline**. This page used to carry a *next execution*
+area that duplicated eleven of them and wrote a config block the engine never
+consulted — see ROADMAP C0.49.
 
 **A setup checklist heads the page**: the four things still missing before an
 alert can be triaged, each stated with its consequence, and gone once they are

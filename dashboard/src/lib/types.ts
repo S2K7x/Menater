@@ -418,14 +418,6 @@ export interface Settings {
     host: string; port: number; database: string; user: string;
     ssl: boolean; passwordSet: boolean;
   };
-  pipeline: {
-    shadowMode: boolean;
-    slackApproval: string; slackEscalation: string;
-    slackWarnings: string; slackCritical: string;
-    ticketEndpoint: string; isolationEndpoint: string;
-    isolationTtlMinutes: number;
-    errorWindowMinutes: number; errorSystemicThreshold: number; errorSuppressMinutes: number;
-  };
   /**
    * The in-console assistant. `enabled` is an operator's switch, NOT what
    * makes it safe — that is the read-only tool catalogue on the server. It

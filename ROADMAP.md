@@ -1097,6 +1097,28 @@ stayed exactly where it was.*
 **What R does not do.** It adds no per-user layout preference; that is C1.5. It
 leaves the eight facts of a triage row intact: the table got shorter, not poorer.
 
+### C0.49 ✅ — Eleven settings on one screen, and the engine read none of them
+
+*Not a clarity pass. The Settings page carried an area whose eleven controls
+wrote a `config.pipeline` block nothing in the engine consults — including the
+checkbox an operator presses to put this console back into watch-only. Found
+by reading `config.ts` next to `runtime.ts`, measured through the real handlers
+and the real six workflows, and fixed as a subtraction.*
+
+| Point | Detail |
+|---|---|
+| **The one store, and the second one** | `runtime.ts` reads what the pipeline does out of `config.variables`, re-read on every call so a change applies to the next alert with no restart. `config.pipeline` held eleven fields — watch-only mode, the four chat channels, the ticket and isolation addresses, the isolation TTL and the three error-window numbers — each the twin of one of those variables, **down to its default value**. `grep` for a consumer: `saveConfig`'s four clamps, `publicView`, the Settings screen, and one line of `assistant/tools.ts`. Nothing in `server/engine/` |
+| **Why it existed** | The n8n era. Those values were the instance's ENVIRONMENT, which is why that sub-tab's effect pill said *restart required*. The built-in engine replaced them with the pipeline variables (editable on Ingestion → Pipeline, with a toggle, a warning banner when watch-only is off, per-variable help and pickers for the two enums) and the Settings copy was never removed |
+| **Identical defaults are what hid it** | Both stores shipped `shadowMode: true`, `#soc-approvals`, `60`, `5`, `30`. They agree until somebody changes one — *a default that agrees with the default is the hardest kind to see*, which `CLAUDE.md` already says about the approval deadline |
+| **Measured, on the press that matters** | On an install that had left watch-only through the variables route and then pressed the checkbox to come back: `PUT /api/settings` → **200**, the box stayed ticked, and `04-Action-Routing` went on taking its `request` branch — posting the approval and executing what a human approved. The screen said one thing and the pipeline did the other, with nothing anywhere saying so. **A5's kill switch, found missing before A5 was written** |
+| **And the lie reached a model** | `get_setup_state` is the assistant's and the MCP endpoint's answer to *is this console allowed to act*, and what the `why-waiting` and `what-to-configure` prompts are built on. It read `cfg.pipeline.shadowMode` and reported `true`, sending its paragraph with it — *« the pipeline decides and records but executes nothing »* — about an install executing containments |
+| **Two of the other ten are not cosmetic** | `endpoint.isolation` is the containment address and `endpoint.ticket` the ITSM one. Filled in on that screen they are absent for the engine, which then **fails the alert**: measured, `Variable “endpoint.isolation” is absent. A default invented here would go unnoticed until the next alert.` — the fail-safe refusing to guess, on an install whose screen shows the address |
+| **Before / after, measured through the real handlers** | `screen (GET /api/settings)` · `get_setup_state` — watch-only, variable `true`: `true` · `true` → **(no such field)** · `true`; LIVE, variable `false`: **`true` · `true`** → **(no such field)** · **`false`** |
+| **The fix is the subtraction, not a bridge** | A bridge would have kept two editors with two vocabularies over one fact — *two spellings of one number is how the two start disagreeing* — and the duplicate was always the inferior copy. So the block, the screen area and the catalogue strings go; `get_setup_state` now reads `readShadowMode`, the function `03-AI-Decision` itself calls, through one exported `pipelineVariables()` that `getEngine` uses too. The guidance that lived only on the deleted help text (*only turn it off once you have measured human disagreement over at least 50 alerts*) moved onto the variable's own help, where the control is |
+| **Two sentences that described the defect** | The sub-tab's kicker said *Read on every run* and the save confirmation said *« Blocks marked “applies to the next alert” are pipeline variables: they are read on every run »*. Both were true of the variables and false of this block, which is the n8n-era shape a fourth time: a name that outlives the thing it named. The `restart` effect kind went with its only user — nothing in this console now needs a restart to apply a setting |
+| **The screen, measured in Chromium at 320 / 375 / 1280** | 10 tabs and 10 panels → **9 and 9**, one panel per tab both times and no orphan. Tab-bar `scrollWidth` 1577 → **1411** at 320 and 375 px, 2050 → **1819** at 1280 px (client 1230), so the overflow that *« scrolls without looking like it scrolls »* shrinks by 231 px. **No horizontal overflow at any width, before or after**; one `h1`, outline `h1 h2 h2` unchanged. Render-blocking sheet **byte-identical** (same hash); eager chunk 450.65 → **447.04 kB raw, 131.80 → 131.16 gzipped** |
+| **Verified** | **13 new tests, 5 red on unmodified code** — and the 8 green ones are the measurement, not an oversight: three are boundaries claimed on purpose, and the rest are the values where the two stores agreed by coincidence. **7 mutations, 7 killed**, control green first AND last, every mutation seen to change its file and its collected total compared against the control's. Console suite 2087 → **2100** (1 skipped), **2133 with a real PostgreSQL 16** — measured, not derived. VulnPipe untouched, 480 passed |
+
 ### C0.48 ✅ — The Rules tab skipped a level in every state you click into
 
 *Fifth instance of the shape C0.44, C0.45, C0.46 and C0.47 each fixed, and the
@@ -2706,7 +2728,7 @@ holds the door on irreversible actions.
 | A2 | **Gradual exit from shadow mode by risk class** — `auto_close` on false alarms above 0.95 confidence first, never isolation | A1 below a threshold decided by a human |
 | A3 | **Feedback loop** — every disagreement feeds a prompt evaluation set | S1.2 (the notes carry the why of the disagreement) |
 | A4 | **Versioned autonomy policy** — which action, which confidence, which criticality, who may change it | S2.3 |
-| A5 | **Kill switch** — one button that puts the whole pipeline back into shadow mode | — |
+| A5 | **Kill switch** — one button that puts the whole pipeline back into shadow mode. **It writes `variables['pipeline.shadowMode']` and nothing else**: C0.49 found a checkbox that looked exactly like this one, wrote a config block the engine never read, and answered 200 to an operator trying to stop a console that was acting. A kill switch with its own store is not a kill switch | — |
 | A6 | **Drift detection** — alert when the verdict distribution changes sharply | S1.4 |
 
 > **Non-negotiable order:** A2 does not happen before A1. Leaving shadow mode on
@@ -2792,6 +2814,26 @@ change, in the same diff as the screen.
   leans on it rather than fixing it.
 - **The member sweep this file used to ask for should not be built.** See the
   measurement below.
+
+### ~~Eleven settings on one screen, and the engine read none of them~~ — closed 2026-11-30
+
+Not previously in this list. `config.pipeline` was a second store of what the
+pipeline does — eleven fields on Settings → Pipeline, each the twin of a
+pipeline variable down to its default value, read by the engine nowhere. See
+C0.49 for the measurement and `CLAUDE.md`'s traps table for the shape.
+
+**What stays open, and it is a product call rather than a defect.** The
+controls now live in exactly one place, Ingestion → Pipeline, which is where
+the engine reads them and where the good editor already was. Nothing in the
+product ever pointed at Settings → Pipeline — no guide entry, no glossary
+entry, no README line, measured — so the deletion orphans no documentation.
+What it does cost is muscle memory: somebody who learnt that *Watch-only mode*
+was a checkbox in Settings now has to know it is a pipeline variable. Whether
+Settings should carry a route to it — a line, or the variables editor mounted a
+second time over the same store — is a decision about navigation, and this
+pass deliberately did not take it: a second mount is one component and one
+store, so it could not reintroduce the divergence, but it is still a product
+choice about where people look.
 
 ### The family of declarations with writers and no readers has no ruler — measured 2026-11-29
 

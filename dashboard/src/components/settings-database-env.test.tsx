@@ -58,13 +58,6 @@ const payload = (fromEnv: Record<string, string>): SettingsPayload =>
       console: { refreshSeconds: 20, executionWindow: 120, forceDemo: false },
       auth: { enabled: false, passwordSet: false },
       database: SERVED,
-      pipeline: {
-        shadowMode: true,
-        slackApproval: '', slackEscalation: '', slackWarnings: '', slackCritical: '',
-        ticketEndpoint: '', isolationEndpoint: '',
-        isolationTtlMinutes: 60,
-        errorWindowMinutes: 60, errorSystemicThreshold: 5, errorSuppressMinutes: 30,
-      },
       variables: {},
       ingestion: { sources: [], policy: { delivery: 'hybrid', fastLane: ['critical', 'high'] } },
       assistant: {

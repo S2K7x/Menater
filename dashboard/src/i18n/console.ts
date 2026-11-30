@@ -896,7 +896,7 @@ export interface ConsoleDictionary {
     sectionsLabel: string;
     /** Avertissement de la barre d'enregistrement collante. */
     unsaved: string;
-    effects: Record<'immediate' | 'restart' | 'manual', string>;
+    effects: Record<'immediate' | 'manual', string>;
     savedNote: string;
     loadFailed: string;
     saveFailed: string;
@@ -934,22 +934,6 @@ export interface ConsoleDictionary {
       test: string;
       connectionString: string;
       applySchema: string;
-    };
-    pipeline: {
-      kicker: string;
-      title: string;
-      shadowLabel: string;
-      shadowHelp: string;
-      slackApproval: string;
-      slackEscalation: string;
-      slackWarnings: string;
-      slackCritical: string;
-      ticketEndpoint: string;
-      isolationEndpoint: string;
-      isolationTtl: string;
-      errorWindow: string;
-      errorThreshold: string;
-      errorSuppress: string;
     };
     console: {
       kicker: string;
@@ -1874,7 +1858,10 @@ const EN: ConsoleDictionary = {
       'Read on every run. A value changed here applies to the next alert — this used to be a docker-compose file and a container restart.',
     varsSaved: 'Saved. Applies from the next alert.',
     varHelp: {
-      'pipeline.shadowMode': 'On: the pipeline decides but executes nothing. This is the default, and missing configuration counts as on.',
+      'pipeline.shadowMode':
+        'On: the pipeline decides but executes nothing. This is the default, and missing '
+        + 'configuration counts as on. Only turn it off once you have measured human '
+        + 'disagreement over at least 50 alerts.',
       'approval.timeoutMinutes': 'Past this, the alert is escalated. Expiry never executes the action.',
       'isolation.ttlMinutes': 'How long the network quarantine lasts before lifting itself.',
       'shadow.exitThreshold': 'Alerts observed before considering leaving shadow mode.',
@@ -2290,11 +2277,9 @@ const EN: ConsoleDictionary = {
     unsaved: 'Unsaved changes',
     effects: {
       immediate: 'Applied immediately',
-      restart: 'Applies to the next alert',
       manual: 'To copy elsewhere',
     },
-    savedNote:
-      'Settings saved. Blocks marked “applies to the next alert” are pipeline variables: they are read on every run, so nothing needs restarting.',
+    savedNote: 'Settings saved.',
     loadFailed: 'Could not load.',
     saveFailed: 'Could not save.',
     secretSet: '— set',
@@ -2344,23 +2329,6 @@ const EN: ConsoleDictionary = {
       test: 'Test reachability',
       connectionString: 'Connection string (password masked)',
       applySchema: 'Apply the schema — without it, no deduplication and no audit',
-    },
-    pipeline: {
-      kicker: 'Read on every run',
-      title: 'Pipeline behaviour',
-      shadowLabel: 'Watch-only mode',
-      shadowHelp:
-        'Decisions are logged but nothing is executed. It is the project default: only turn it off once you have measured human disagreement over 50 alerts.',
-      slackApproval: 'Approvals channel',
-      slackEscalation: 'Escalation channel',
-      slackWarnings: 'Warnings channel',
-      slackCritical: 'Critical channel',
-      ticketEndpoint: 'Ticket service address',
-      isolationEndpoint: 'Isolation service address',
-      isolationTtl: 'Isolation duration (min)',
-      errorWindow: 'Error window (min)',
-      errorThreshold: 'Systemic failure threshold',
-      errorSuppress: 'Repeat suppression (min)',
     },
     console: {
       kicker: 'Reading comfort',
