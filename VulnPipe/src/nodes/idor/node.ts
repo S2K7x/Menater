@@ -131,9 +131,81 @@ export function couldDeepenHelp(bundle: ContextBundle): boolean {
   );
 }
 
-/** Traduit la sentinelle "none" vers le `null` du contrat CLAUDE.md §3. */
-function normalizeReason(raw: RawVerdict['reason']): DoubtReason {
-  return raw === 'none' ? null : raw;
+/** The two named doubts of the CLAUDE.md §3 contract. `null` is the third state. */
+const NAMED_DOUBTS = new Set<string>(['missing_context', 'ambiguous_logic']);
+
+/**
+ * This engine's doubt, out of whatever the model answered.
+ *
+ * ============================================================================
+ * `RawVerdict['reason']` IS A CLAIM ABOUT THE JSON, NOT A FACT ABOUT IT
+ *
+ * `parseJsonOutput` casts and validates nothing, and the guardrails below
+ * already know the schema does not hold: rule 1 exists because a local model
+ * answered `100.0` for a score that same schema declares as a 0-1 number. The
+ * enum is therefore no safer than the number beside it — and this function
+ * read `raw === 'none' ? null : raw`, i.e. it validated nothing and passed the
+ * model's own string through, typed as a `DoubtReason`. Measured: an object, a
+ * number, an array, a boolean and any string all travelled intact.
+ *
+ * WHY THAT IS AN INJECTION CHANNEL AND NOT A TIDINESS PROBLEM
+ *
+ * `reason` is the ONE field of this answer that `master/claude-client.ts`
+ * reprints in the arbitration prompt IN THE CLEAR: `(doute : …)` on the
+ * `Score du détecteur` line, a few characters after the sentence naming the
+ * single-use marker. Everything else on those lines is ours and closed —
+ * `vulnerability` is the literal this node writes, `severity` comes from
+ * `severity-rules.ts`, `detected_by` from `pipeline.ts`, and
+ * `confidence_score` is forced to a finite number by rule 1. Measured through
+ * the real node and the real `arbitrate`: a `reason` carrying newlines left
+ * the line the template put it on and arrived in the clear, in the middle of
+ * our own instructions. The detector reads source code somebody else wrote,
+ * so its prose is attacker-influenced text — the rule `shared/untrusted.ts`
+ * applies to the summary beside it, which IS fenced.
+ *
+ * `ambiguous_logic` AND NOT `null`, WHICH IS THE WHOLE SAFETY ARGUMENT
+ *
+ * Rule 2 below reads `reason !== null` to pull a too-confident score back into
+ * the grey zone. Making an unknown doubt mean "no doubt" would let the one
+ * input nobody designed for switch that guardrail off and report a 0.9 as
+ * certainty. `ambiguous_logic` is also the value rule 4 already picks when it
+ * has to name a doubt it cannot identify: one vocabulary for "there is a doubt
+ * and we cannot say which".
+ *
+ * AND IT MOVES NO ROUTING. An off-enum string was already truthy, so rule 2
+ * already fired on it and the score already came out at 0.7; so were
+ * `undefined` and `''`, since `undefined !== null`. Only `'none'` and an
+ * explicit `null` mean "no doubt", and both are unchanged. What changes is the
+ * VALUE and the sentence, never where the finding goes.
+ * ============================================================================
+ */
+function readReason(raw: unknown): { reason: DoubtReason; corrected: boolean } {
+  // The model has to SAY there is no doubt for us to record none: an absent
+  // field is an incomplete answer, not an absence of doubt, and filling that
+  // gap with a default is what this product refuses everywhere else.
+  if (raw === 'none' || raw === null) return { reason: null, corrected: false };
+  if (typeof raw === 'string' && NAMED_DOUBTS.has(raw)) {
+    return { reason: raw as DoubtReason, corrected: false };
+  }
+  return { reason: 'ambiguous_logic', corrected: true };
+}
+
+/**
+ * What arrived, on ONE line and bounded.
+ *
+ * This sentence travels in `adjustments`, so into the run journal. A 64 kB
+ * `reason` would be copied there whole, and its newlines would turn one
+ * adjustment into several lines of which only the first is ours.
+ *
+ * `\u2028` and `\u2029` are in the class with the C0 controls because they are
+ * line breaks too, and leaving them out would make the sentence above false in
+ * every reader that honours them — the console's own `CONTROL_CHARS` already
+ * names both.
+ */
+function quoteRaw(raw: unknown): string {
+  const text = typeof raw === 'string' ? raw : (JSON.stringify(raw) ?? String(raw));
+  const flat = text.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim();
+  return flat.length > 80 ? `${flat.slice(0, 80)}\u2026` : flat;
 }
 
 /**
@@ -153,7 +225,17 @@ function applyGuardrails(
   const adjustments: string[] = [];
 
   let score = verdict.confidence_score;
-  let reason = normalizeReason(verdict.reason);
+  const read = readReason(verdict.reason);
+  let reason = read.reason;
+
+  // 0. A doubt outside the vocabulary. Traced like the others: a silent
+  //    adjustment would make the model's calibration impossible to measure,
+  //    and this is the only record that a model answers beside its schema.
+  if (read.corrected) {
+    adjustments.push(
+      `Doubt outside this engine's vocabulary ("${quoteRaw(verdict.reason)}"): read as "ambiguous_logic".`,
+    );
+  }
 
   // 1. Score hors plage — observé sur un modèle local (100.0 au lieu de 1.0).
   if (!Number.isFinite(score)) {
@@ -337,7 +419,7 @@ export async function analyzeRouteForIdor(
 
   // Retry sur manque de contexte — une seule fois, et seulement s'il peut servir.
   if (
-    normalizeReason(verdict.reason) === 'missing_context' &&
+    readReason(verdict.reason).reason === 'missing_context' &&
     depthUsed < maxDepth &&
     couldDeepenHelp(bundle)
   ) {

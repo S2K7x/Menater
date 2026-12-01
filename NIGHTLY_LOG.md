@@ -4,6 +4,205 @@
 written in this repository is English. The French entries below are kept as
 they were — they are memory about live code, and rewriting them would lose it.*
 
+## 2026-12-01 — Tuesday · Security
+
+**Subject**: **a model's answer cast to the enum it was asked for, on the one
+field the next prompt reprints in the clear.** VulnPipe's detector reads source
+code somebody else wrote; `shared/untrusted.ts` fences that code, and fences the
+detector's own `plain_language_summary` beside it under the rule the console
+states for `reasoning`. **`reason` was neither fenced nor validated** — and it
+is the one field of that answer `master/claude-client.ts` reprints in the
+ARBITRATION prompt in the clear, `(doute : …)` on the `Score du détecteur` line,
+a few characters after the sentence naming the single-use marker.
+
+**Result**: PR opened on `claude/sleepy-volta-m6g3cz`. One production file
+changed (`VulnPipe/src/nodes/idor/node.ts`, +87/−5: `normalizeReason` →
+`readReason`, a `quoteRaw`, and guardrail 0), one test file extended
+(`src/prompt-injection.test.ts`, **20 new claims, 9 red on unmodified `main`**),
+plus `CLAUDE.md` (one traps row, the VulnPipe suite count) and `ROADMAP.md` (a
+§ 7 entry closed, with its three open residues named). VulnPipe 480 → **500**.
+**The console is untouched** and its built bundle is byte-identical (same three
+hashes), which is the check that says so.
+
+**Note on the branch name.** `NIGHTLY.md` § 5 asks for
+`claude/nightly-YYYY-MM-DD-subject`; this session was handed
+`claude/sleepy-volta-m6g3cz` with an instruction not to push anywhere else, as
+every session since 09-12 was. The `claude/` prefix — the part NIGHTLY.md calls
+mandatory — holds either way. **Eighty-third entry saying so**; it is a line in
+the routine's configuration, not a thing a night can fix.
+
+**Why this subject.** The calendar rule did not preempt: the baseline at
+`69b51a1` (= `origin/main`), after `npm ci` on both halves, was typecheck **0
+errors**, console **2100 passed | 1 skipped**, VulnPipe **480 passed**, a clean
+build and **no PR open**. Tuesday is Security, and I swept its own ordering
+before picking: the assistant's fence and nonce (`sanitize.ts` — hardened,
+`fenceEnrichment` inverted and the MAPPERS' keys are ours, so no key-injection
+channel), `PUBLIC_ROUTES` / `requiresAuth` / the MCP endpoint (auth before any
+body read; the batch cap, the Origin subtraction and the resource-read metering
+are all in place), secret leakage (`publicView`, `connectionString`,
+`describeKeys`, and `fetchWithDeadline`'s refusals name a HOST and never a URL,
+which is what keeps Shodan's query-parameter key out of an error), SSRF (every
+`intel/providers.ts` host is a literal and every value is validated before it
+is interpolated; the engine's `http` nodes take `constant()` URLs), DoS (the
+256 kB body, the depth guard, `readCapped`, the bounded regex), and the audit
+chain. All of that is closed. The hole was in the OTHER half, one hop past a
+fence that works.
+
+**What I learned that is written nowhere else.**
+
+1. **A fence is only as closed as the vocabulary of what you print BESIDE it.**
+   Neither prompt builder is wrong. `arbitrate` prints five values in the clear
+   next to three fenced sections, and four of the five are provably ours —
+   `vulnerability` is the literal the node writes, `severity` comes from
+   `severity-rules.ts`, `detected_by` is `'idor-node'` from `pipeline.ts`, and
+   `confidence_score` is forced to a finite number by guardrail 1. The fifth was
+   the model's own string. **The grep that finds the next one is not "what is
+   fenced" but "what do we print in our own prose, and who wrote each of
+   those values".**
+2. **The premise was already known false three lines up.** Guardrail 1 exists
+   *because a local model answered `100.0` for a score the same schema declares
+   between 0 and 1*. So that function documented, in its own comment, that the
+   schema does not hold — and then trusted the enum from that schema three
+   lines above. *The shape you cast to is a claim, not a fact*, inside the one
+   function that already says it about its neighbour.
+3. **`FakeLlmClient` is a faithful double HERE, and I had to prove it rather
+   than assume it.** It returns `turn.parsed as T` and never goes through
+   `parseJsonOutput` — which would normally be the *a fake cannot vouch for an
+   option the fake does not implement* trap. It is sound only because the real
+   path does no validation either, so the first claim in the new block drives
+   the REAL `parseJsonOutput` with no fake in it at all. That claim passes
+   before and after on purpose: it is the premise, not the fix.
+4. **Two of my own tests survived their mutation, and both were the weak half.**
+   One filtered adjustments on `includes('reason')` — which guardrail 2's own
+   line (`… incompatible avec reason="ambiguous_logic" …`) satisfies, so
+   deleting my adjustment entirely left it GREEN. The other asserted a length
+   bound on a 103-character payload, so removing the clip left it GREEN: *a test
+   must provoke the failure it is testing*, pointed at a payload rather than at
+   a machine's UID. Both are keyed on the raw value now, and the bound is
+   driven with a 5,200-character one.
+5. **`vitest` hides `console.log` from a test that PASSES.** My probe printed
+   nothing the moment it stopped failing, and I nearly read that as the probe
+   finding nothing. `--reporter=basic` does not exist in this vitest (CLAUDE.md
+   already records that), so the probe appends to a file named by an env var
+   instead. Write a probe's output where a pass cannot swallow it.
+6. **`dashboard/server/intel/lookup.ts` holds a NUL byte on purpose** and `grep`
+   therefore prints nothing from it — CLAUDE.md records the fact, not the
+   reason: `keyOf` is `` `${p}\x00${o.kind}\x00${o.value}` ``, a separator that
+   cannot appear in either half. Use `grep -a` on that file.
+7. **A probe placed under a new `src/__probe__/` is collected by `npm test`.**
+   Mine left the suite at `1 failed | 499 passed` until I deleted it, because it
+   reads an env var the suite does not set. Putting a probe inside `src/` is
+   what makes the typecheck see it (the 11-30 lesson); it also makes the runner
+   see it.
+
+**Do not redo.**
+
+- **Do not map an unknown doubt to `null`.** It is the small fix and it is the
+  wrong one: guardrail 2 reads `reason !== null` to pull a too-confident score
+  back into the grey zone, so `null` lets the one input nobody designed for
+  switch that guardrail off and report a 0.9 as certainty. The mutation is red
+  on three claims.
+- **Do not fence `reason` in the arbitration prompt instead.** After the fix it
+  is one of three words this engine chose, so it belongs in the clear exactly
+  as `severity` does — *if everything is untrusted, nothing is* — and a guard at
+  the print site is dead code the source fix makes unreachable. That mutation
+  is red too.
+- **Do not validate inside `parseJsonOutput`.** It is shared by every field of
+  every model call, including the arbiter's; a schema validator there is a
+  dependency decision and a blast radius this night had no business taking. The
+  vocabulary is known at the NODE, which is where the fix is.
+- **Do not take `ROADMAP` § 7's `finding_id` entry as this subject.** I read it
+  first and left it: its three options are each explicitly a decision rather
+  than a repair, and one of them changes the recollection contract. (One thing
+  worth recording for whoever does take it: option 2's stated objection —
+  *squashing whitespace introduces a collision between two ids that differ only
+  in whitespace* — goes away if the delimiter's copy is ESCAPED rather than
+  squashed, since escaping is injective and is the identity on every id with no
+  backslash or control character in it. That is a note, not a recommendation; I
+  did not build or measure it.)
+
+**Found and NOT fixed, with why.**
+
+- **`dashboard/server/intel/lookup.ts` reads `(err as Error).message` raw** on a
+  failed provider call (line ~271), where `describeFetchError` exists. CLAUDE.md
+  records that fix as landing on *« the three screens whose entire job is to name
+  what is wrong »* — Health, Ingestion, Settings → MCP. **The Lookup tab is a
+  fourth**, and the sentence an operator gets there for a typo in a hostname, a
+  firewall and an expired certificate is the same `fetch failed`. Not tonight's
+  subject (it is a diagnostic-quality defect, Wednesday or Thursday), and it is a
+  genuine one-file fix with a test that would fail without it.
+- **`private_address` in `intel/observables.ts` does not cover CGNAT.**
+  `PRIVATE_V4` has RFC 1918, loopback, `0.`, and link-local; `100.64.0.0/10` is
+  absent, as are the benchmark and TEST-NET ranges, and `PRIVATE_V6` matches
+  `fe80:` where `fe80::/10` runs to `febf`. The consequence is bounded — an
+  operator who pastes such an address has it sent to a third party instead of
+  being told *not asked* — and widening the list is a decision about what this
+  console refuses to look up, which the file's own header treats as one.
+- **Both services `listen(PORT)` with no host**, i.e. `0.0.0.0`. Required in
+  Docker (the console must be reachable from the host, VulnPipe from the console
+  container, and VulnPipe's port is deliberately not published). In development
+  `npm run dev` therefore puts the console API — lock off by default — and an
+  analysis service with no authentication of any kind on the LAN. That is a
+  deployment decision with a real cost and it is not a night's call.
+- **The arbiter's own answer is spread in unvalidated** (`{ ...verdict }` in
+  `arbitrate`): `claude_verdict`, `final_severity` and its prose are taken on
+  trust, and `final_severity` is branched on without being checked against the
+  five words `severity-rules.ts` has. Weaker than tonight's — that answer is
+  displayed, not re-prompted — and it is in § 7 now.
+- **Standing leads, re-checked tonight**: the relay's missing deadline (§ 7,
+  measured 11-04) — **still the sharpest non-J0 item**, unchanged since 11-30
+  and not re-measured tonight (it is not a Sunday and I did not touch the relay);
+  `secretMatches`'s comment claiming *« a fixed-size digest of the length »* it
+  does not compute — **I read the code and the BEHAVIOUR is sound** (both
+  branches cost `expected.length`, so neither the received length nor whether
+  the lengths matched leaks), so this is a comment defect and not a timing one,
+  which is worth knowing before somebody spends a night on it;
+  `connectionString(false)` with no caller; the wrong-SHAPE fallback reported as
+  `fallback_api_unavailable`; `schemas/` and `slack/` at the repository root;
+  `.soc-warn-note` as a `<span>` on one Settings field; `var(--accent)` as text
+  failing WCAG 1.4.3 on three themes; the French comments under
+  `server/engine/`; `VulnPipe/src`'s 180 flagged literals — **still 180, plus the one
+  English adjustment added tonight sitting in a list of four French ones**,
+  named in § 7; the ATT&CK tagging cost over an
+  uncapped `raw_log`; the two timestamps `routes/rules.ts` composes and the
+  INSERT discards.
+
+**Verified** (every command run, every number read off its output):
+
+- **Baseline at `69b51a1`**: console typecheck **0 errors**, `npm test`
+  **2100 passed | 1 skipped**, `npm run build` clean; VulnPipe typecheck 0,
+  **480 passed**. No PR open.
+- `cd VulnPipe && npm run typecheck` → **0 errors**.
+- `cd VulnPipe && npm test` → **24 files, 500 passed** (baseline 480).
+- `cd dashboard && npm run typecheck` → **0 errors**.
+- `cd dashboard && npm test` → **141 files, 2100 passed | 1 skipped**, unchanged.
+- `cd dashboard && npm run build` → clean, and **byte-identical** to the
+  baseline: `index-Dctp-pkL.js` 447.04 kB / 131.16 kB gzipped,
+  `index-C1ARtkYd.css` 62.71 kB, `VulnPipeSection-B49KENeb.js` 65.87 kB. The
+  console was not touched and this is the check that proves it.
+- **Red-before**: the final test file driven against `git show HEAD:…/node.ts`
+  → **9 failed | 25 passed (34)**. The 11 new claims that are green before are
+  the measurement, not an oversight: the premise claim (`parseJsonOutput` keeps
+  an off-enum string — the real function, no fake), the four *moves no routing*
+  claims, the four *leaves X exactly as it is* boundaries, *keeps the doubt
+  rather than clearing it* (red against the `null` mutation, not against
+  `main`), and *says what arrived* (likewise — green before only because the
+  payload was leaking into guardrail 2's own adjustment, which is the defect).
+- **Mutation**: 9 mutations, **9 killed**. Control green FIRST and LAST and the
+  two readings compared (0 failed, 500 collected both times); every mutation
+  seen to change its file with its replacement count printed (1 each), and its
+  collected total compared against the control's — the four ruler failures this
+  journal records (restore from the index, a mutation that does not parse, a
+  pattern gone stale, a compound half-applied) are all guarded. The two that
+  SURVIVED on the first pass were my own weak tests and are learning 4.
+- **Measured through the real pipeline** (real indexer, real resolver, real
+  node, real `arbitrate`; fake model): an off-enum `reason` carrying newlines
+  arrived in the arbitration prompt **outside every fence** — 0 opening markers
+  before it — and `{a:1}`, `42`, `['x']`, `true` and `''` all travelled intact.
+  After: `ambiguous_logic`, score 0.7 in every case, payload absent from the
+  prompt.
+- Probe deleted (`src/__probe__/`), `git status` clean of it.
+
 ## 2026-11-30 — Monday · Feature
 
 **Subject**: **eleven settings on one Settings area, and the engine read none
