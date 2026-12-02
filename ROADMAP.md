@@ -2752,6 +2752,73 @@ holds the door on irreversible actions.
 
 ## 7. Known technical debt
 
+### ~~The fourth screen whose job is to name what is wrong, and it said "fetch failed"~~ — closed 2026-12-02
+
+`describeFetchError` exists because `fetch` rejects every transport failure
+there is with the same `TypeError: "fetch failed"` and keeps the reason one
+level down in `err.cause`. Its fix was carried to **Health → Test
+connectivity**, the **Ingestion tab** and **Settings → MCP** — the three
+screens whose entire job is to say what is wrong. **The Lookup tab is a
+fourth**, it was not in that pass, and `callProvider`'s `catch` read
+`(err as Error).message` raw.
+
+**Measured** through the real `lookup()` over real loopback sockets, on Node
+22.23.5, before and after:
+
+| the fault | before | after |
+|---|---|---|
+| a refused port | `fetch failed` | `VirusTotal could not be reached: connection refused — nothing is listening at that address (ECONNREFUSED)` |
+| a name that does not resolve | `fetch failed` | `… the host cannot be found — check the domain name (ENOTFOUND)` |
+| the peer cut the answer | `fetch failed` | `… the other end closed the connection before answering (UND_ERR_SOCKET)` |
+| the deadline expired | `This operation was aborted` | `… the host did not answer before the deadline expired.` |
+| the answer went past the 2 MB cap | `it is over the 2 MB this console will read` | `The answer from VirusTotal went past the 2 MB this console will read. Nothing was read from it.` |
+| `content-length` announced 9 MB | `it announced 9 MB, over the 2 MB …` | `VirusTotal announced 9 MB, over the 2 MB this console will read. Nothing was read from it.` |
+
+**Three defects on one line, and they are three different kinds.** The first is
+the `fetch failed` trap: three of those faults were **byte-identical**, so a
+hostname with a typo, a service switched off and a firewall all arrived as two
+words. The second is a sentence reachable from a state it does not describe —
+*"This operation was aborted"* describes a cancellation, there is no cancel
+button on this tab, and it sends somebody looking for who cancelled instead of
+for a slow host. The third is a sentence **FRAGMENT**: `ResponseTooLarge`'s
+message is written to be composed by its caller (the poller has `tooLarge()`
+for exactly that), so read raw it reached the operator starting with the
+pronoun *"it"*, naming no source, on a card whose only other words are the
+provider's name.
+
+**The panel had already written the requirement down**, on its password half:
+*"the named reason when there is one — 'Pwned Passwords answered 503' tells
+someone to try later; 'the check could not be completed' tells them nothing and
+reads like their password broke it"*. `pwnedRange` was handing it `fetch
+failed`, and that error reaches the browser through `setError` with **no label
+above it**, so the source has to be in the string.
+
+**Why the size refusal is split out rather than wrapped**: the source
+ANSWERED, and this console refused what it sent, so *"could not be reached"*
+would be the same defect in the other direction. With that state off the path
+the wrapping sentence is true of every state left — the refused redirect
+included, which `describeFetchError` passes through untouched because it
+already explains itself. **And the advice is this caller's**: the poller ends
+its own size refusal with *"Narrow the query, or lower the batch size"*, which
+means nothing here — there is no query and no batch size on this tab — so what
+is said instead is that **nothing was read**, or an operator reads the empty
+card as *"that source knows nothing about this value"*.
+
+`server/intel/intel.test.ts` gains **9 claims, 6 red on unmodified code**, and
+they use **real loopback sockets and no fake at all**, for the reason
+`http.test.ts`'s own real-socket block gives: the whole defect is what Node's
+`fetch` really rejects with, and an injected transport hands back whatever the
+test wrote. Three are green before AND after on purpose — the two size states
+staying worded differently, the refused redirect keeping its own explanation,
+and a real status still getting `explainStatus`'s sentence. 9 mutations, 9
+killed.
+
+**What stays open**: on the size refusal `http_status` is still `null`, which
+says *no answer came back* about a source that answered 200 — the `res` is out
+of scope by the time the `catch` runs, and recovering it is a restructuring of
+`callProvider` rather than a wording fix.
+
+
 ### ~~A model's answer cast to its enum, on the one field the next prompt reprints in the clear~~ — closed 2026-12-01
 
 VulnPipe's detector reads source code somebody else wrote. `shared/untrusted.ts`
