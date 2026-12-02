@@ -4,6 +4,172 @@
 written in this repository is English. The French entries below are kept as
 they were — they are memory about live code, and rewriting them would lose it.*
 
+## 2026-12-02 — Wednesday · Tests and QA
+
+**Subject**: **the Lookup tab's "the call never got an answer" path had no
+coverage at all, and said nothing when it ran.** Every failure asserted in
+`intel.test.ts` was a STATUS — 401, 403, 429, a 404 read as an answer — i.e.
+the far end answered and `explainStatus` named it. The other half reached
+`callProvider`'s `catch`, which read `(err as Error).message` raw, and so did
+`pwnedRange`'s. **Not one of the 47 existing claims drove either catch.**
+
+**Result**: PR opened on `claude/sleepy-volta-w4dg9j`. One production file
+changed (`dashboard/server/intel/lookup.ts`, +80/−7: a `unreadable()` helper
+and its two call sites), one test file extended (`server/intel/intel.test.ts`,
+**9 new claims, 6 red on unmodified `main`**), plus `CLAUDE.md` (one traps row,
+one stale completeness claim corrected, both suite counts) and `ROADMAP.md`
+(a § 7 entry closed, with its open residue named). Console 2100 → **2109**.
+**The built bundle is byte-identical** (same three hashes) — the change is
+server-side only, and that is the check that says so.
+
+**Note on the branch name.** `NIGHTLY.md` § 5 asks for
+`claude/nightly-YYYY-MM-DD-subject`; this session was handed
+`claude/sleepy-volta-w4dg9j` with an instruction not to push anywhere else, as
+every session since 09-12 was. The `claude/` prefix — the part NIGHTLY.md calls
+mandatory — holds either way. **Eighty-fourth entry saying so**; it is a line
+in the routine's configuration, not a thing a night can fix.
+
+**Why this subject.** The calendar rule did not preempt: the baseline at
+`ccad615` (= `origin/main`), after `npm ci` on both halves, was typecheck
+**0 errors**, console **2100 passed | 1 skipped**, VulnPipe **500 passed**, a
+clean build and **no PR open**. Wednesday is Tests and QA, whose brief is the
+FAILURE paths — and the 12-01 entry had left this exact lead flagged *"it is a
+diagnostic-quality defect, Wednesday or Thursday, and it is a genuine one-file
+fix with a test that would fail without it"*. It was, and it was three defects
+rather than one.
+
+**What I learned that is written nowhere else.**
+
+1. **The grep that finds this family is not *who calls the thing you fixed*, it
+   is *which modules read a response body*.** `outbound-cap.test.ts` already
+   maintains that list as a SUBTRACTION — eight modules in `server/` — so the
+   question "which of them describes its failures" has a ready-made corpus, and
+   the answer was seven of eight. A sweep over the callers of
+   `describeFetchError` finds the ones that already have it; a sweep over the
+   callers of the thing it protects finds the one that does not.
+2. **`ResponseTooLarge`'s message is a FRAGMENT by design, and that is not
+   obvious from the call site.** Its own class comment explains the
+   `announced` field and says the two states "call for different words"; what
+   it does not say is that the message it carries is unusable alone. The
+   poller's `tooLarge()` is the only evidence of the convention, and it lives
+   in another module. Read raw the fragment reaches a screen opening on the
+   pronoun "it" — measured: `"it is over the 2 MB this console will read"`.
+3. **A fragment and a worthless message fail differently, and only one of them
+   looks wrong.** `"fetch failed"` reads as a bug the moment you see it.
+   `"it is over the 2 MB this console will read"` reads like a sentence
+   somebody wrote on purpose, which is why it survived a pass that was
+   explicitly looking for unnamed causes.
+4. **`"This operation was aborted"` is the deadline, and it describes a
+   cancellation.** `describeFetchError`'s own comment says its abort branch is
+   *"what every caller gets instead of the browser's 'This operation was
+   aborted'"* — so the sentence it was written to replace was still live, at
+   the one caller the pass missed, on a tab with **no cancel button**. It is
+   not merely vague: it points at an actor who does not exist.
+5. **The split is what makes the wrapper sound, and it is the `makeLlm`
+   lesson again.** `"could not be reached"` is false of a source that answered
+   200 and had its answer refused for size. Taking that state off the path
+   FIRST is what makes the remaining sentence true of everything left — the
+   refused redirect included, which `describeFetchError` passes through
+   untouched. The mutation that drops the cause is red on the redirect
+   BOUNDARY test and on nothing else new, which is what says that boundary was
+   worth writing.
+6. **The one label that is already plural broke the possessive.**
+   `${label}'s answer` renders *"Pwned Passwords's answer"*. Caught by reading
+   the probe's output, not by any assertion — my test asserts the sentence does
+   not open on "it" and does name the source, and both held. The label moved
+   mid-sentence.
+7. **A probe under `dashboard/scripts/` is NOT collected by `npm test`.**
+   `vitest.config.ts`'s `include` is `src/**/*.test.ts(x)` and
+   `server/**/*.test.ts` only — so `scripts/` is the safe home for one, which
+   is the complement of 12-01's lesson that `src/__probe__/` IS collected.
+
+**Do not redo.**
+
+- **Do not reach for `describePgError` here.** It keys on the message being
+  EMPTY, and `fetch`'s message is not empty — it is merely worthless — so it
+  returns `"fetch failed"` unchanged. That mutation (M6) is red on five claims,
+  and `http.test.ts`'s header already states the rule.
+- **Do not wrap the size refusal in "could not be reached".** The source
+  answered; this console refused what it sent. M2 is red on the claim that
+  asserts the size sentence does NOT say that.
+- **Do not word the two `ResponseTooLarge` states the same.** M3 is red. And do
+  not copy the poller's advice — *"Narrow the query, or lower the batch size"*
+  is right there and meaningless on a tab with no query and no batch size.
+- **Do not drive these claims with an injected transport.** The whole defect is
+  what Node's real `fetch` rejects with; a fake hands back whatever the test
+  wrote and would stay green over the raw read. All the transport claims use
+  real loopback sockets, the idiom `http.test.ts` already established and for
+  the reason its own header gives.
+- **Do not add an ENOTFOUND claim to `intel.test.ts`.** It needs real DNS, i.e.
+  the network, and that file's header promises no test there leaves the
+  machine. `describeFetchError`'s table is `http.test.ts`'s to own; what this
+  file claims is that the lookup ROUTES through it.
+
+**Found and NOT fixed, with why.**
+
+- **`http_status` is `null` on the size refusal**, which says *no answer came
+  back* about a source that answered 200. The `res` is out of scope by the time
+  the `catch` runs, so recovering it means restructuring `callProvider` rather
+  than wording a sentence. Named in § 7 and in the traps row; it is a real
+  defect of the same family and a bigger change than tonight's subject.
+- **Standing leads, re-checked tonight**: `private_address` in
+  `intel/observables.ts` still does not cover CGNAT (`100.64.0.0/10`), the
+  benchmark and TEST-NET ranges, and `PRIVATE_V6` matches `fe80:` where
+  `fe80::/10` runs to `febf` — unchanged, and still a decision about what this
+  console refuses to look up rather than a repair; both services still
+  `listen(PORT)` with no host; the relay's missing deadline (§ 7, measured
+  11-04) — **still the sharpest non-J0 item**, not re-measured tonight; the
+  arbiter's own answer spread in unvalidated (§ 7); `secretMatches`'s comment
+  claiming a digest it does not compute (a COMMENT defect, the behaviour is
+  sound — 12-01 read the code); `connectionString(false)` with no caller; the
+  wrong-SHAPE model fallback reported as `fallback_api_unavailable`;
+  `schemas/` and `slack/` at the repository root; `.soc-warn-note` as a
+  `<span>` on one Settings field; `var(--accent)` as text failing WCAG 1.4.3 on
+  three themes; the French comments under `server/engine/`; `VulnPipe/src`'s
+  180 flagged literals; the ATT&CK tagging cost over an uncapped `raw_log`; the
+  two timestamps `routes/rules.ts` composes and the INSERT discards.
+
+**Verified** (every command run, every number read off its output):
+
+- **Baseline at `ccad615`**: console typecheck **0 errors**, `npm test`
+  **2100 passed | 1 skipped**, `npm run build` clean; VulnPipe typecheck 0,
+  **500 passed**. No PR open.
+- `cd dashboard && npm run typecheck` → **0 errors**.
+- `cd dashboard && npm test` → **141 files, 2109 passed | 1 skipped**.
+- `cd dashboard && npm run build` → clean, and **byte-identical** to the
+  baseline: `index-Dctp-pkL.js` 447.04 kB / 131.16 kB gzipped,
+  `index-C1ARtkYd.css` 62.71 kB, `VulnPipeSection-B49KENeb.js` 65.87 kB.
+  VulnPipe not touched, so its suite was not re-run after the baseline.
+- **Red-before**: the new block against unmodified `lookup.ts` →
+  **6 failed | 45 passed (51)**. The 3 green-before claims are labelled as
+  boundaries in the file: the two size states staying worded differently, the
+  refused redirect keeping its own explanation, and a real status still getting
+  `explainStatus`'s sentence.
+- **Measured through the real `lookup()` over real loopback sockets** (Node
+  22.23.5), before → after:
+
+  | fault | before | after |
+  |---|---|---|
+  | refused port | `fetch failed` | `VirusTotal could not be reached: connection refused — nothing is listening at that address (ECONNREFUSED)` |
+  | name does not resolve | `fetch failed` | `… the host cannot be found — check the domain name (ENOTFOUND)` |
+  | peer cut the answer | `fetch failed` | `… the other end closed the connection before answering (UND_ERR_SOCKET)` |
+  | deadline expired | `This operation was aborted` | `… the host did not answer before the deadline expired.` |
+  | over the 2 MB cap | `it is over the 2 MB this console will read` | `The answer from VirusTotal went past the 2 MB this console will read. Nothing was read from it.` |
+  | `content-length` 9 MB | `it announced 9 MB, over the 2 MB …` | `VirusTotal announced 9 MB, over the 2 MB this console will read. Nothing was read from it.` |
+  | redirect off-host | the full named refusal | unchanged, still naming `attacker.example` and `302` |
+
+  `pwnedRange` produced the same strings before, and the same sentences after
+  with `Pwned Passwords` as the label.
+- **Mutation**: 9 mutations, **9 killed**. Control green FIRST and LAST and the
+  two readings compared (0 failed, 2110 collected both times); every mutation
+  seen to change its file with its replacement count printed; every collected
+  total compared against the control's — the four ruler failures this journal
+  records (restore from the INDEX, a mutation that does not parse, a pattern
+  gone stale, a compound half-applied) are all guarded, and the restore is from
+  a working-tree copy in the scratchpad because the change is uncommitted.
+- Probe deleted (`dashboard/scripts/probe-lookup-failures.ts`), `git status`
+  clean of it.
+
 ## 2026-12-01 — Tuesday · Security
 
 **Subject**: **a model's answer cast to the enum it was asked for, on the one
