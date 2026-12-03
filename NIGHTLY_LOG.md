@@ -4,6 +4,215 @@
 written in this repository is English. The French entries below are kept as
 they were — they are memory about live code, and rewriting them would lose it.*
 
+## 2026-12-03 — Thursday · Bugs and technical debt
+
+**Subject**: **one question — *is this address on the Internet?* — asked in two
+places, and the IPv6 half of each was wrong.** The answer decides whether a
+third-party reputation service is DIALLED with the address, and it travels into
+the triage prompt. `intel/observables.ts` answered for the Lookup tab;
+`engine/transforms/enrichment.ts` answered for `02-Enrichment`, i.e. for
+**every alert that carries a source address** — and that one had **no IPv6
+ranges at all**.
+
+**Result**: PR opened on `claude/sleepy-volta-gvwow6`. One new production file
+(`dashboard/server/address.ts`, the one reader), two call sites rewired
+(`+11/−9` across `intel/observables.ts` and `engine/transforms/enrichment.ts`),
+one new test file (`server/address.test.ts`, **17 claims, 7 red on unmodified
+callers**), plus `CLAUDE.md` (one traps row, both suite counts) and
+`ROADMAP.md` (a § 7 entry closed with its one residue named). Console 2109 →
+**2126**. **The built bundle is byte-identical** (same three hashes): the whole
+change is server-side.
+
+**Note on the branch name.** `NIGHTLY.md` § 5 asks for
+`claude/nightly-YYYY-MM-DD-subject`; this session was handed
+`claude/sleepy-volta-gvwow6` with an instruction not to push anywhere else, as
+every session since 09-12 was. The `claude/` prefix — the part NIGHTLY.md calls
+mandatory — holds either way. **Eighty-fifth entry saying so**; it is a line in
+the routine's configuration, not a thing a night can fix.
+
+**Why this subject.** The calendar rule did not preempt: the baseline at
+`7f5d941` (= `origin/main`), after `npm ci` on both halves, was typecheck
+**0 errors**, console **2109 passed | 1 skipped**, VulnPipe **500 passed**, a
+clean build and **no PR open**. Thursday is bugs and technical debt — § 7 plus
+what previous nights noted without fixing — and this was in the standing leads,
+mis-filed. Of the § 7 items I read first, three say in their own text that they
+are decisions for a human (the relay's deadline is a policy number somebody has
+to choose against their own repositories; the ATT&CK prefix bound changes what
+is DETECTED; the two n8n-era root files are a Sunday's sweep), and the wrong-
+SHAPE model fallback is a change to the engine's error vocabulary at the node
+every external call goes through. This one is a repair with a demonstrable
+defect, which the priority order puts above all of them.
+
+**What I learned that is written nowhere else.**
+
+1. **A lead that bundles a REPAIR with a DECISION gets filed as the decision,
+   and sits.** This one was written on 11-27 as *"`private_address` does not
+   cover CGNAT … and `PRIVATE_V6` matches `fe80:` where `fe80::/10` runs to
+   `febf`"*, closing *"widening the list is a decision about what this console
+   refuses to look up"*. CGNAT, the benchmark ranges and `fec0::/10` genuinely
+   are. `fe80:` against its own declared range is not — the comment, the
+   provider's sentence and the Guide all say *link-local*, and the code covered
+   one /16 of the sixteen. Five nights of standing leads re-copied the sentence
+   without re-reading the two halves of it. **Write the repair as its own
+   lead.**
+2. **And that lead named one table because the sweep that found it was reading
+   one screen.** It says *"`private_address` in `intel/observables.ts`"*; the
+   expensive copy is `PRIVATE_RE` in the engine, on the automatic path, and it
+   is the one with no IPv6 at all. The grep that finds the second table is for
+   the RULE (`169\.254`, `192\.168`, `fe80`, `fc00`) and not for the file you
+   were looking at.
+3. **The needle that could not match, measured before it cost anything.** A
+   range in a regex is written `192\.168\.`, so `grep '192\.168'` finds
+   **nothing** in either table — the first sweep I ran reported no table at
+   all, which is the answer it was hoping for. The de-escaping step is in the
+   test and so is a claim about the instrument, because a ruler that reads zero
+   is this repository's own recurring failure.
+4. **`node:net`'s `BlockList` is the right instrument and it does three things
+   a prefix rule cannot.** Probed on Node 22.23.5: `fe80::/10` really runs to
+   `febf::`; `fc00::/7` really excludes `fc::1` (that is `0x00fc`, in
+   `0000::/8`); `fe80::1%eth0` is handled; and **`::ffff:10.0.0.5` resolves
+   against the IPv4 rules while `::ffff:8.8.8.8` does not** — which is why a
+   `::`-prefix rule is not the shortcut it looks like (the mutation that writes
+   it as `::/8` is red on 19 claims). `check()` takes the family and answers
+   `false` when given the other one, so the family is read with `isIP` rather
+   than guessed; invalid input answers `false` and never throws.
+5. **The third cost of this defect is not the quota or the log line.**
+   `source_ip_is_private` reaches `<enrichment_status>`, and rule 3 of
+   `DECISION_SYSTEM` says an internal source with no public reputation data
+   *"must not be read as clean"*. So the model was told the source was external
+   and then told two sources had nothing about it, which rule 5 reads as a
+   reason to lose confidence on an externally-sourced alert. The guard was
+   feeding the reading it exists to prevent.
+6. **A boolean has no honest answer for a value the door accepts and `isIP`
+   refuses.** `IP_RE` in `transforms/ingestion.ts` is permissive on purpose, so
+   `192.168.1.300` enters the pipeline. It used to be *private* because a
+   prefix test matched the first three characters of a string that is not an
+   address; it is now *routable*. `true` claims we parsed it, `false` claims it
+   is on the Internet, and the field's `null` already means *the alert carried
+   no address*. Pinned by a test so it is a decision; named in § 7.
+7. **Two of the eighteen mutations corrected the work rather than confirming
+   it.** `M13` widened the subtraction's one exemption to every file and
+   **survived**: the floor that was supposed to stop a vacuous pass counted the
+   files on DISK, not the files the sweep opened — the exact hole
+   `catalogue-read` records, rebuilt in a test written the night after reading
+   it. What the sweep examined travels with its answer now. And `M14` deleted
+   the exact count, leaving the `> 70` floor to cover for it; the answer was
+   to find the mutation each guard owns (one extra exemption is invisible to
+   the floor; a `corpus` that stops recursing is invisible to the count, which
+   is computed against it) rather than drop a line.
+8. **And one of my own mutations was BROKEN in a new way: it was not the
+   alternative implementation.** `M8` added `addSubnet('::', 96)` meaning to
+   resolve `::ffff:` by prefix — `::/96` matches almost nothing, so it changed
+   no answer and was printed as a survivor. The harness's guards (the file
+   really changed, the collected total matches the control) cannot see that:
+   the edit applied and the suite ran. Only re-reading what the mutation
+   actually asserts can. Fifth shape in this repository's ruler family, after
+   restore-from-the-index, a mutation that does not parse, a pattern gone
+   stale, and a compound half-applied.
+
+**Do not redo.**
+
+- **Do not write this as a regex, however readable.** The defect IS a prefix
+  test standing in for a range. `/^fe80:/` is one /16 of `fe80::/10`, `/^(fc|fd)/`
+  calls `fc::1` private and `/^::1$/` is not loopback. Four mutations
+  (`fe80::/16`, `fc00::/8`, the loopback line removed, the family guessed) are
+  red on 4–6 claims each.
+- **Do not strip string literals from the subtraction's haystack.** It was my
+  first draft and it blinded the rule to a table written
+  `addSubnet('192.168.0.0', 16)` — the form the fix itself uses, i.e. a sweep
+  that cannot see the shape it exists to find. Measured: with strings blanked,
+  the both-directions claim failed on `address.ts` naming all four needles.
+- **Do not add CGNAT, `fec0::/10`, the benchmark or TEST-NET ranges here.**
+  They are a product call about what this console refuses to look up, and
+  `address.test.ts` asserts each is routable so that adding one is a deliberate
+  edit to two files. The mutation that slips `100.64.0.0/10` in is red.
+- **Do not widen `IP_RE` or tighten it.** It is permissive because *a rejected
+  alert is a lost alert*, which is § 2 bis's decision, and it is why
+  `::ffff:10.0.0.5` — the notation a dual-stack socket writes — is refused at
+  the door while the Lookup tab accepts it. Two different answers to one
+  notation, and both have a reason; naming it is the useful half.
+- **Do not reach for `inCidr` in `transforms/tuning.ts`.** It answers a
+  different question (does this address fall inside a range an OPERATOR
+  typed?), it has its own `ipToBigInt`, and it names none of the four needles —
+  so the subtraction correctly leaves it alone.
+
+**Found and NOT fixed, with why.**
+
+- **`http_status` is `null` on the Lookup tab's size refusal** (last night's
+  residue, re-read tonight and unchanged): it says *no answer came back* about
+  a source that answered 200. The `res` is out of scope in that `catch`, so it
+  is a restructuring of `callProvider`. § 7.
+- **`::ffff:a.b.c.d` is refused at the ingestion door** (`invalid_source_ip:
+  not an IPv4/IPv6 literal`, measured) while the Lookup tab accepts it. It is
+  the notation `req.socket.remoteAddress` produces on a dual-stack listener, so
+  a mapper that forwards it loses the alert. A decision about `IP_RE`'s
+  permissiveness, not a repair; named in the § 7 entry.
+- **`server/intel/lookup.ts` holds two NUL bytes** — deliberate separators in a
+  cache key — and `dead-exports.test.ts`'s claim that *two files here hold one*
+  is still exactly right for the console corpus (`intel/lookup.ts`,
+  `assistant/assistant.test.ts`); re-measured in Python, because `grep -rl
+  $'\x00'` cannot answer it (bash drops the NUL and the command becomes
+  `grep -rl ''`, which matches every file — the trap this journal already
+  records).
+- **Standing leads, re-checked tonight**: the relay's missing deadline (§ 7,
+  measured 11-04) — **still the sharpest non-J0 item**, not re-measured
+  tonight; the wrong-SHAPE model fallback reported as `fallback_api_unavailable`
+  (§ 7, and it is a change to the engine's error vocabulary); the ATT&CK
+  tagging cost over an uncapped `raw_log` (§ 7, a product call); `schemas/` and
+  `slack/` at the repository root; both services still `listen(PORT)` with no
+  host; the arbiter's own answer spread in unvalidated; `secretMatches`'s
+  comment claiming a digest it does not compute; `connectionString(false)` with
+  no caller; `.soc-warn-note` as a `<span>` on one Settings field;
+  `var(--accent)` as text failing WCAG 1.4.3 on three themes; the French
+  comments under `server/engine/` (and `enrichment.ts` is still one of them —
+  tonight's diff deliberately added English where it touched and translated
+  nothing it did not); `VulnPipe/src`'s 180 flagged literals; the two
+  timestamps `routes/rules.ts` composes and the INSERT discards.
+
+**Verified** (every command run, every number read off its output):
+
+- **Baseline at `7f5d941`**: console typecheck **0 errors**, `npm test`
+  **141 files, 2109 passed | 1 skipped**, `npm run build` clean; VulnPipe
+  **500 passed**. No PR open.
+- `cd dashboard && npm run typecheck` → **0 errors**.
+- `cd dashboard && npm test` → **142 files, 2126 passed | 1 skipped (2127)**.
+- `cd dashboard && npm run build` → clean, and **byte-identical** to the
+  baseline: `index-Dctp-pkL.js` 447.04 kB / 131.16 kB gzipped,
+  `index-C1ARtkYd.css` 62.71 kB, `VulnPipeSection-B49KENeb.js` 65.87 kB.
+  VulnPipe is untouched, so its suite was not re-run after the baseline.
+- **Red-before**: the new file against unmodified callers →
+  **7 failed | 9 passed (16)**, naming 15 forms the pipeline called routable
+  and 8 the Lookup tab did. The claims green before AND after are the
+  boundaries: public stays public, the three ranges a human has to decide about
+  stay routable, both third states stay their own fact, a routable address is
+  still dialled, and the corpus floor.
+- **Measured through the real catalogue (`PROVIDERS[].plan`) and the real
+  transform (`assembleEnriched` out of `buildRegistry`)**, before:
+
+  | value | Lookup tab | the pipeline |
+  |---|---|---|
+  | `fe80::1` | private, skipped | routable, Shodan + AbuseIPDB asked |
+  | `fe81::1` / `fe9f::1` / `febf::1` | routable — **AbuseIPDB, Shodan, VirusTotal all dialled** | routable, both asked |
+  | `0:0:0:0:0:0:0:1` | routable, the same three dialled | routable, both asked |
+  | `::ffff:10.0.0.5` | routable, the same three dialled | refused at the door |
+  | `::1` / `fc00::1` / `fd12:3456::1` / `::` | private, skipped | routable, both asked |
+  | `0.0.0.0` | private, skipped | routable, both asked |
+
+  After: every one of them private on both paths, `8.8.8.8` and
+  `2001:4860:4860::8888` still dialled, `100.64.0.1`, `fec0::1`, `ff02::1`,
+  `fc::1` and `::ffff:8.8.8.8` still routable.
+- **Mutation**: 18 attempts → **16 killed, 1 broken (M8, see lesson 8), 1 that
+  sent me to split a pair of guards instead of deleting one (M14)**. Control
+  green FIRST and LAST, collected **2127** both times and compared; every
+  mutation seen to change its file with its occurrence count checked; every
+  collected total compared against the control's; restored from a working-tree
+  copy in the scratchpad, because the change is uncommitted and `git checkout`
+  would restore HEAD, i.e. the defect.
+- The `2159` figure in `CLAUDE.md`'s command block is **derived**, not measured:
+  there is no PostgreSQL in this environment, and the pg half of the store
+  contract is the 33 claims the previous pair (2109 / 2142) recorded.
+- Probes deleted; `git status` shows only the four intended files.
+
 ## 2026-12-02 — Wednesday · Tests and QA
 
 **Subject**: **the Lookup tab's "the call never got an answer" path had no

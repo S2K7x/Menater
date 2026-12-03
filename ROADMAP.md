@@ -2752,6 +2752,83 @@ holds the door on irreversible actions.
 
 ## 7. Known technical debt
 
+### ~~One question — is this address on the Internet? — asked in two places, and the IPv6 half of each was wrong~~ — closed 2026-12-03
+
+Carried in `NIGHTLY_LOG.md`'s standing leads since 11-27 as *"the consequence
+is bounded — an operator who pastes such an address has it sent to a third
+party instead of being told not asked — and widening the list is a decision
+about what this console refuses to look up"*. **Both halves of that reading
+were wrong**, and the way they were wrong is the transferable part: the lead
+bundled a REPAIR with a DECISION, so it was filed as a decision and sat for
+five nights.
+
+**It was two tables, not one.** `PRIVATE_V4`/`PRIVATE_V6` in
+`intel/observables.ts` answer for the Lookup tab; `PRIVATE_RE` in
+`engine/transforms/enrichment.ts` answers for `02-Enrichment`, i.e. for **every
+alert that carries a source address**, with no operator pasting anything. That
+one had **no IPv6 ranges at all**.
+
+**And the `fe80:` half is a repair, not a widening.** The comment on both
+tables, the sentence a provider gives back (*"Private address (RFC 1918,
+loopback or link-local)"*) and the Guide (*"A 10.x, 192.168.x, 127.x or
+link-local address is not on the Internet"*) all declare the same set. A string
+prefix is not a range: `fe80::/10` runs to `febf`, so the test covered one /16
+of sixteen, and `::1$` is an exact string, so loopback written longhand was not
+loopback. Only CGNAT, the benchmark ranges and the deprecated `fec0::/10` are
+widenings, and they stay out.
+
+**Measured on the real catalogue and the real transform, before:**
+
+| value | Lookup tab | the pipeline |
+|---|---|---|
+| `fe80::1` | private | **routable** |
+| `fe81::1` … `febf::1` | **routable**, and AbuseIPDB, Shodan and VirusTotal all DIALLED | **routable** |
+| `0:0:0:0:0:0:0:1` | **routable**, the same three dialled | **routable** |
+| `::ffff:10.0.0.5` | **routable**, the same three dialled | refused at the door |
+| `::1`, `fc00::1`, `fd12:3456::1` | private | **routable** |
+| `0.0.0.0` | private | **routable** |
+
+Fifteen of the twenty-one forms in the declared set were read as routable by
+the pipeline, eight by the Lookup tab, and the two disagreed about five.
+
+**The cost is three things, and the third is the one that is not obvious.** A
+quota spent on a question nobody can answer; an internal address in somebody
+else's access log, in the URL; and `source_ip_is_private` travels into
+`<enrichment_status>`, where rule 3 of `DECISION_SYSTEM` says *"Internal
+RFC1918 source IPs will usually have no public reputation data at all; that is
+expected and must not be read as clean"*. So the model was told the source was
+external, and then told two sources had nothing to say about it — which rule 5
+reads as *"rarely leaves room for a confident verdict"* on an externally-sourced
+alert. The guard exists to stop exactly that reading and was feeding it.
+
+`server/address.ts` is the one reader now, and it holds `BlockList` from
+`node:net` rather than a regex, because the defect IS a prefix test standing in
+for a range: the platform does the prefix arithmetic, the zone index and the
+IPv4-mapped form, so the console API still has exactly one production
+dependency. Probed on Node 22.23.5 — `::ffff:10.0.0.5` resolves against the
+IPv4 rules and `::ffff:8.8.8.8` does not, which is what a `::`-prefix rule
+could not do.
+
+`server/address.test.ts` holds **17 claims, 7 red on unmodified callers**; the
+other ten are boundaries that pass before AND after (public stays public, the
+three ranges a human has to decide about stay routable, both third states stay
+their own fact, and a routable address is still dialled). 16 mutations, 16
+killed — and two of them corrected the work rather than confirming it, which is
+in `NIGHTLY_LOG.md`.
+
+**What stays open, and it is the one answer that MOVED in the permissive
+direction.** A dotted quad the entry point accepts and `isIP` refuses —
+`192.168.1.300`, a mapping bug — was private (the prefix matched the first
+three characters of a string that is not an address) and is now routable, so
+the two reputation sources are asked about it. There is no right answer with a
+boolean: `true` claims an address we cannot parse is internal, `false` claims
+it is on the Internet, and the field's third state already means *the alert
+carried no address*. The honest fix is at the door (`IP_RE` in
+`transforms/ingestion.ts` is permissive on purpose, because *a rejected alert
+is a lost alert*), which is § 2 bis's call and not a repair. Pinned by a test
+so it is a decision rather than a drift.
+
+
 ### ~~The fourth screen whose job is to name what is wrong, and it said "fetch failed"~~ — closed 2026-12-02
 
 `describeFetchError` exists because `fetch` rejects every transport failure
