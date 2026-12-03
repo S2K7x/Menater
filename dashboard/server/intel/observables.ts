@@ -35,6 +35,8 @@
  * ============================================================================
  */
 
+import { isPrivateAddress } from '../address.ts';
+
 /** Everything this console knows how to look up. */
 export type ObservableKind = 'ipv4' | 'ipv6' | 'domain' | 'url' | 'hash' | 'email' | 'unknown';
 
@@ -52,6 +54,11 @@ export interface Observable {
    * `true` when the address is RFC 1918 / loopback / link-local, `false` when
    * it is routable, `null` when the question does not apply. Three states, as
    * everywhere else in this product: "not an IP" is not "not private".
+   *
+   * The first two come from `server/address.ts`, which is the ONE place that
+   * decides it — the pipeline's enrichment guard asks the same function, and
+   * the two spellings that preceded it disagreed. The third state is this
+   * module's, and it does not mean what the pipeline's `null` means.
    */
   private_address: boolean | null;
   /** `true` when refanging changed the string — the UI says so. */
@@ -64,10 +71,6 @@ export interface Observable {
 const MAX_INPUT = 2048;
 
 const HASH_KINDS: Record<number, HashKind> = { 32: 'md5', 40: 'sha1', 64: 'sha256' };
-
-/** RFC 1918, loopback, link-local, and the IPv6 equivalents. */
-const PRIVATE_V4 = /^(10\.|127\.|0\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/;
-const PRIVATE_V6 = /^(::1$|fc|fd|fe80:)/i;
 
 /**
  * Undoes the neutralisations used when an indicator is written down.
@@ -169,11 +172,11 @@ export function detect(raw: unknown, forced?: ObservableKind | null): Observable
   const shaped: Observable = { ...base, value, refanged };
 
   const asIpv4 = () => (isIpv4(value)
-    ? { ...shaped, kind: 'ipv4' as const, private_address: PRIVATE_V4.test(value) }
+    ? { ...shaped, kind: 'ipv4' as const, private_address: isPrivateAddress(value) }
     : null);
   const asIpv6 = () => (isIpv6(value)
     ? { ...shaped, value: value.split('%')[0]!.toLowerCase(), kind: 'ipv6' as const,
-        private_address: PRIVATE_V6.test(value) }
+        private_address: isPrivateAddress(value) }
     : null);
   const asHash = () => (HASH_RE.test(value)
     ? { ...shaped, value: value.toLowerCase(), kind: 'hash' as const,

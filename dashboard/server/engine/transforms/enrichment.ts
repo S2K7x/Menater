@@ -29,13 +29,11 @@
  * ============================================================================
  */
 
+import { isPrivateAddress } from '../../address.ts';
 import { IDENTITY_FIELDS, OBSERVABLE_FIELDS, clip, missingFields, type AlertPayload, type EnrichedAlert, type Enrichment, type EnrichmentMeta, type Observables, type Severity, type SourceResult } from './domain.ts';
 
 /** Empreintes reconnues dans un journal brut : SHA-256, SHA-1, MD5. */
 const HASH_RE = /\b[a-fA-F0-9]{64}\b|\b[a-fA-F0-9]{40}\b|\b[a-fA-F0-9]{32}\b/;
-
-/** Plages privées RFC 1918, bouclage et lien-local. */
-const PRIVATE_RE = /^(10\.|127\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/;
 
 const HASH_TYPES: Record<number, 'md5' | 'sha1' | 'sha256'> = {
   32: 'md5', 40: 'sha1', 64: 'sha256',
@@ -89,7 +87,7 @@ export function guardEnrichmentPayload(input: unknown): GuardResult {
     // missing address as a public one, and send the reputation sources looking
     // up nothing — the exact opposite of what the skip rule is for.
     source_ip_is_private:
-      ok && observables.source_ip !== null ? PRIVATE_RE.test(observables.source_ip) : null,
+      ok && observables.source_ip !== null ? isPrivateAddress(observables.source_ip) : null,
     payload: ok
       ? {
           ...observables,
