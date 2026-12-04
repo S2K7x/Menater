@@ -52,6 +52,9 @@ import { useI18n } from '../i18n/context.tsx';
 import { guideCatalogue, type DocGroup, type DocSection } from '../i18n/guide.ts';
 import { ArchitectureDiagram, ConfidenceZones, CostFunnel } from '../vulnpipe/components/Diagrams.tsx';
 import { Icon } from './Icon.tsx';
+// This screen's own rules, so they travel with this screen's chunk instead of
+// delaying the first paint of every other tab. See the header of `docs.css`.
+import './docs.css';
 
 /**
  * Les trois schémas de l'analyse de code.

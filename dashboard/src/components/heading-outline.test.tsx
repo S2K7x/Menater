@@ -85,6 +85,14 @@ const code = (src: string): string =>
   src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1 ');
 
 const SHEET = code(readFileSync(join(HERE, '..', 'styles.css'), 'utf8'));
+/**
+ * The Guide's own rules travel with the Guide's chunk, so the two claims below
+ * that read one of them read the sheet it lives in rather than the sheet it
+ * left. The claims are unchanged — `src/css-reachability.test.ts` is what
+ * keeps them pointing at the right file, by refusing a `.soc-doc` rule in the
+ * render-blocking sheet at all.
+ */
+const GUIDE_SHEET = code(readFileSync(join(HERE, 'docs.css'), 'utf8'));
 const APP = code(readFileSync(join(HERE, '..', 'App.tsx'), 'utf8'));
 
 type Head = { lvl: number; text: string; inPageHead: boolean; inCaseTitle: boolean };
@@ -573,7 +581,7 @@ describe('the Guide\'s headings keep the type they had', () => {
     // rule is a silent change on seventeen folds. `font: inherit` rather than
     // the summary's numbers copied, because the 760px block takes that
     // summary to 0.86rem and a copy would stop following it.
-    const rule = SHEET.match(/\n\.soc-doc-title \{([^}]*)\}/)?.[1] ?? '';
+    const rule = GUIDE_SHEET.match(/\n\.soc-doc-title \{([^}]*)\}/)?.[1] ?? '';
     expect(rule).toMatch(/font:\s*inherit/);
     expect(rule).toMatch(/letter-spacing:\s*inherit/);
     expect(rule).toMatch(/margin:\s*0/);
@@ -608,7 +616,7 @@ describe('the Guide\'s headings keep the type they had', () => {
     // because the SUMMARY sets the display face, the capitals and the size —
     // not because a heading scale reached them. A change that moved that onto
     // the heading would pass every assertion above and alter the screen.
-    const rule = SHEET.match(/\.soc-doc summary \{([^}]*)\}/)?.[1] ?? '';
+    const rule = GUIDE_SHEET.match(/\.soc-doc summary \{([^}]*)\}/)?.[1] ?? '';
     expect(rule).toMatch(/font-family:\s*var\(--display\)/);
     expect(rule).toMatch(/text-transform:\s*uppercase/);
     expect(rule).toMatch(/font-size:\s*0\.94rem/);

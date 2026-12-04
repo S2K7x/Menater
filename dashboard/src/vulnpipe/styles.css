@@ -116,11 +116,6 @@
 .vp-hero-rail { padding: 20px 20px 16px; margin-bottom: 16px; }
 .vp-hero-rail .vp-steprail { margin-top: 0; border-top: none; }
 
-.vp-hero-lede {
-  color: var(--muted);
-  max-width: 56ch;
-  font-size: 1.02rem;
-}
 
 /* Step rail: the pipeline, shown as a numbered path. */
 .vp-steprail {
@@ -847,9 +842,6 @@
 .vp-card.vp-tone-green { border-left: 3px solid var(--green); }
 .vp-card.vp-tone-orange { border-left: 3px solid var(--orange); }
 .vp-card.vp-tone-red { border-left: 3px solid var(--red); }
-.vp-card.vp-tone-green .vp-card-range { color: var(--green); }
-.vp-card.vp-tone-orange .vp-card-range { color: var(--orange); }
-.vp-card.vp-tone-red .vp-card-range { color: var(--red); }
 
 .vp-settings-block {
   position: relative;
@@ -1203,8 +1195,6 @@
 .vp-pipeline-cost .soc-fold { border-top: none; }
 .vp-pipeline-cost p { color: var(--muted); font-size: 0.94rem; margin: 0; }
 
-.vp-landing-steps .vp-explain-why { color: var(--muted); font-size: 0.94rem; max-width: 82ch; }
-.vp-landing-steps .vp-explain-analogy { color: var(--faint); font-style: italic; font-size: 0.86rem; margin: 0; }
 
 /* ---------------------------------------------------------------------------
    An actionable finding: the code at fault, and what to do about it.
