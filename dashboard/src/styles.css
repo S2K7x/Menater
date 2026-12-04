@@ -95,7 +95,7 @@ h3 { font-size: 1.02rem; letter-spacing: 0.02em; }
 
 p { margin: 0 0 12px; }
 a { color: var(--accent); }
-code, .soc-mono { font-family: var(--mono); }
+code { font-family: var(--mono); }
 
 .soc-kicker {
   font-family: var(--mono);
@@ -170,7 +170,6 @@ code, .soc-mono { font-family: var(--mono); }
 .soc-statbar span { font-size: 0.72rem; color: var(--faint); text-transform: uppercase; letter-spacing: 0.08em; }
 .soc-stat-alert strong { color: var(--red); }
 .soc-stat-warn strong { color: var(--orange); }
-.soc-stat-ok strong { color: var(--green); }
 /*
  * `.soc-statbar li` (0,1,1) battait `.soc-stat-focus` (0,1,0) : la vignette
  * gardait le fond du panneau et prenait quand meme `--accent-fg`, c'est-a-dire
@@ -229,7 +228,6 @@ code, .soc-mono { font-family: var(--mono); }
 .soc-queue tbody tr:hover { background: var(--surface-2); }
 .soc-queue tbody tr[aria-selected='true'] { background: var(--panel); box-shadow: inset 3px 0 0 var(--accent); }
 
-.soc-row-id { font-family: var(--mono); font-size: 0.78rem; color: var(--fg); }
 .soc-row-rule { color: var(--fg); }
 .soc-row-sub { color: var(--faint); font-size: 0.78rem; font-family: var(--mono); }
 
@@ -832,10 +830,6 @@ code, .soc-mono { font-family: var(--mono); }
 /* Page header: one title per tab, set once at the top. */
 .soc-page-head h1 { margin-bottom: 10px; }
 
-/* The explanation line under the queue title. The sort order is not obvious;
-   without it the screen looks broken. */
-.soc-queue-lede { margin: -6px 0 16px; font-size: 0.86rem; }
-
 /* Grand nombre d'une vignette de mesure. Remplace six styles inline. */
 .soc-bignum {
   display: block; font-family: var(--display); font-size: 1.7rem; line-height: 1.1;
@@ -891,72 +885,6 @@ code, .soc-mono { font-family: var(--mono); }
   font-family: var(--sans); color: var(--fg); line-height: 1.5;
 }
 .soc-check-field b { color: var(--accent); }
-
-/* --- Documentation -------------------------------------------------------- */
-
-.soc-doc {
-  background: var(--surface); border: 1px solid var(--line); margin-bottom: 12px;
-}
-
-.soc-doc summary {
-  display: flex; align-items: center; gap: 12px; cursor: pointer;
-  padding: 16px 16px; list-style: none;
-  font-family: var(--display); text-transform: uppercase; font-size: 0.94rem;
-}
-.soc-doc summary::-webkit-details-marker { display: none; }
-.soc-doc summary:hover { background: var(--surface-2); }
-.soc-doc summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-
-.soc-doc-num {
-  font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.14em;
-  color: var(--faint); flex: none;
-}
-/*
- * The section title is the Guide's level-3 heading, and the LEVEL is the only
- * thing that moves: `font` and `letter-spacing` come from the summary it sits
- * in, so the seventeen folds look exactly as they did. Measured at 1280 px,
- * left to the cascade an `h3` takes 13.76px where the summary says 15.04px,
- * weight 900 for 400, 0.8256px of tracking for none, a 14.448px line box for
- * 24.064px and a 12px bottom margin inside a centred flex row — and the
- * accordion grows 1805.75px -> 1846.39px.
- *
- * `font: inherit` rather than the summary's numbers written out: the 760px
- * block below takes that summary to 0.86rem, and a copied size would stop
- * following it. A bare class is enough here, unlike `.soc-field span`: what it
- * has to beat is `h3` and `h1, h2, h3`, which are ELEMENT rules at (0,0,1).
- */
-.soc-doc-title { flex: 1; font: inherit; letter-spacing: inherit; margin: 0; }
-
-/* The chevron rotates on opening: that is the cue the block folds away. */
-.soc-doc summary .soc-icon { color: var(--muted); transition: transform 0.15s ease; }
-.soc-doc[open] summary .soc-icon { transform: rotate(180deg); color: var(--accent); }
-.soc-doc[open] summary { border-bottom: 1px solid var(--line); }
-
-.soc-doc-body { padding: 16px 16px 24px; }
-
-/* The code-analysis diagrams, carried over from the old presentation page.
-   Each scrolls in ITS OWN box: a 920 px wide SVG must not make the whole page
-   scroll on a phone. */
-.soc-doc-figures { margin-top: 24px; display: grid; gap: 24px; }
-.soc-doc-figures figure { margin: 0; }
-.soc-doc-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.soc-doc-figures figcaption {
-  margin-top: 8px; color: var(--faint); font-size: 0.78rem; max-width: 80ch;
-}
-.soc-doc-lede { color: var(--fg); margin: 0 0 16px; max-width: 78ch; }
-
-.soc-doc-list { margin: 0; }
-.soc-doc-point {
-  border-top: 1px solid var(--line); padding: 12px 0 0; margin-top: 12px;
-}
-.soc-doc-point:first-child { border-top: none; padding-top: 0; margin-top: 0; }
-.soc-doc-point dt {
-  font-family: var(--display); text-transform: uppercase; font-size: 0.78rem;
-  color: var(--accent); margin-bottom: 6px;
-}
-.soc-doc-point dd {
-  margin: 0; color: var(--muted); font-size: 0.94rem; max-width: 80ch; line-height: 1.6;
-}
 
 /* --- Section d'analyse de code -------------------------------------------- */
 
@@ -1275,9 +1203,6 @@ code, .soc-mono { font-family: var(--mono); }
   .soc-info .soc-term-bubble { left: 14px; right: 14px; width: auto; max-width: none; }
 
   .soc-firstrun-grid { grid-template-columns: 1fr; }
-
-  .soc-doc summary { padding: 12px 16px; gap: 10px; font-size: 0.86rem; }
-  .soc-doc-body { padding: 16px; }
 
   .soc-log, .soc-hash { font-size: 0.72rem; }
 
@@ -1806,82 +1731,6 @@ code, .soc-mono { font-family: var(--mono); }
   .soc-wf-row .soc-wf-swatch { flex: none; }
 }
 
-/* --- n8n / built-in engine comparison -------------------------------------- */
-
-/* LES QUATRE COMPTEURS ENSEMBLE, toujours. Isoler le taux d'accord donnerait
-   exactement le mauvais feu vert : il peut porter sur trop peu de cas, ou
-   absorber ceux qu'on n'a pas su comparer. */
-.soc-shadow-counts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 12px;
-  margin: 16px 0 16px;
-}
-
-.soc-shadow-count {
-  display: flex; flex-direction: column; gap: 4px;
-  background: var(--panel); border: 1px solid var(--line);
-  border-radius: var(--radius); padding: 12px 16px;
-}
-
-.soc-shadow-num { font-family: var(--display); font-size: 1.7rem; color: var(--fg); line-height: 1.1; }
-.soc-shadow-ok { color: var(--green); }
-.soc-shadow-bad { color: var(--red); }
-/* Neither green nor red: "we do not know" is neither good nor bad, and
-     colouring it either way would already be a conclusion. */
-.soc-shadow-unknown { color: var(--muted); }
-
-.soc-shadow-label {
-  font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.14em;
-  text-transform: uppercase; color: var(--muted);
-}
-.soc-shadow-count .soc-faint { text-transform: none; letter-spacing: 0; font-size: 0.72rem; line-height: 1.35; }
-
-.soc-shadow-blockers { margin: 6px 0 0; padding-left: 16px; }
-.soc-shadow-blockers li { margin-bottom: 4px; }
-
-.soc-shadow-subhead {
-  font-family: var(--display); text-transform: uppercase;
-  font-size: 0.94rem; letter-spacing: 0.04em; margin: 24px 0 10px;
-}
-
-.soc-shadow-list { list-style: none; margin: 0; padding: 0; }
-.soc-shadow-list > li { margin-bottom: 16px; }
-.soc-shadow-alert { margin: 0 0 6px; }
-.soc-shadow-alert code { font-family: var(--mono); font-size: 0.86rem; color: var(--fg); }
-
-.soc-shadow-diff {
-  border-left: 3px solid var(--line-strong);
-  background: var(--panel);
-  padding: 12px 12px;
-  margin-bottom: 8px;
-  border-radius: 0 var(--radius) var(--radius) 0;
-}
-.soc-shadow-blocking { border-left-color: var(--red); }
-.soc-shadow-notable { border-left-color: var(--orange); }
-
-.soc-shadow-field { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; }
-.soc-shadow-field code { font-family: var(--mono); font-size: 0.78rem; color: var(--fg); }
-.soc-shadow-blocking .soc-pill { color: var(--red); background: var(--red-bg); }
-.soc-shadow-notable .soc-pill { color: var(--orange); background: var(--orange-bg); }
-
-/* The two values side by side and NAMED: "n8n says X, we say Y" can be
-   settled; "divergence" cannot. */
-.soc-shadow-values { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 0 0 8px; }
-.soc-shadow-side {
-  font-family: var(--mono); font-size: 0.78rem; color: var(--fg);
-  word-break: break-word; min-width: 0;
-}
-.soc-shadow-side b {
-  color: var(--faint); font-weight: 400; text-transform: uppercase;
-  font-size: 0.66rem; letter-spacing: 0.1em; margin-right: 6px;
-}
-.soc-shadow-diff .soc-muted { margin: 0; font-size: 0.78rem; }
-
-.soc-shadow-unknown-list { margin-top: 16px; }
-.soc-shadow-unknown-list summary { cursor: pointer; color: var(--muted); font-size: 0.86rem; min-height: 44px; display: flex; align-items: center; }
-.soc-shadow-unknown-list ul { margin: 6px 0 0; padding-left: 16px; font-size: 0.78rem; color: var(--muted); }
-.soc-shadow-unknown-list code { font-family: var(--mono); color: var(--fg); }
 
 /* --- Getting started: the list of what is missing -------------------------
  *
@@ -2739,62 +2588,6 @@ h2.soc-kicker,
   font-size: clamp(1.2rem, 2.2vw, 1.5rem);
   letter-spacing: -0.01em;
 }
-
-/* ==========================================================================
- * LE GUIDE : QUATRE GROUPES, UNE RECHERCHE, ET DES PLIS QUI SE PRESENTENT
- *
- * L'accordeon etait deja la — le repli n'etait pas le probleme. Ce qui
- * manquait a une documentation de quinze sections et quatre-vingt-dix points,
- * c'est de pouvoir y CHERCHER, et de pouvoir parcourir les titres autrement
- * qu'un par un.
- * ========================================================================== */
-
-.soc-doc-search { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-/* Le champ prend la place : c'est le premier geste sur cet ecran. */
-.soc-doc-search .soc-search { flex: 1; min-width: 220px; }
-.soc-doc-search .soc-secondary { padding: 6px 10px; font-size: 0.72rem; }
-
-/*
- * L'intitule d'un groupe. Il ne se replie pas et ne porte pas de cadre : un
- * troisieme niveau a ouvrir avant de lire annulerait ce que le groupement
- * fait gagner. Il nomme, et il s'efface.
- */
-.soc-doc-group { margin-bottom: 20px; }
-.soc-doc-group-label {
-  margin: 0 0 8px; padding-left: 2px;
-  color: var(--faint);
-}
-
-/*
- * Ce que la section contient, lisible sans l'ouvrir — et, pendant une
- * recherche, ce qu'elle en garde. Meme regle que partout ailleurs : un pli
- * muet doit etre ouvert pour savoir s'il valait la peine, donc il n'economise
- * rien.
- */
-.soc-doc-count {
-  font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.04em;
-  color: var(--faint); text-transform: none; flex: none;
-}
-
-/*
- * Le terme cherche, dans le texte.
- *
- * `<mark>` a un fond jaune par defaut dans tous les navigateurs — une couleur
- * qui n'appartient a aucun des six themes, et qui sur cette console voudrait
- * dire « attention » puisque l'orange y est reserve au risque. Il prend donc
- * l'accent du theme, qui ne designe qu'une chose a la fois : ici, ce qu'on
- * vient de chercher.
- */
-.soc-hit {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
-  color: inherit;
-  border-radius: 2px;
-  padding: 0 1px;
-}
-
-/* Les entrees de glossaire trouvees par la recherche du Guide. Bordees a
-   l'accent : c'est une reponse directe au mot tape, pas une section a ouvrir. */
-.soc-doc-glossary { border-left: 3px solid var(--accent); }
 
 /* La raison d'une execution en erreur, sous sa pastille dans le journal. */
 .soc-trace-log-note { margin-top: 4px; white-space: normal; }

@@ -2752,6 +2752,96 @@ holds the door on irreversible actions.
 
 ## 7. Known technical debt
 
+### ~~Every sweep this project owns reads TypeScript, and the render-blocking stylesheet is where a byte costs most~~ — closed 2026-12-04
+
+Not a lead anybody had written down, which is the finding. This repository
+turns a defect into a subtraction — `n8n-removed.test.ts` for a name that
+outlived its subject, `dead-exports.test.ts` for an export nothing imports,
+`i18n/guide-boundary.test.ts` for the Guide's prose on the eager path — and
+**every one of those sweeps reads `.ts` or `.tsx`**. Nothing read a `.css`
+file, and the one sheet in `<head>` is the resource the browser paints nothing
+without.
+
+Measured on this repository's own build, at the level `server/static.ts`
+actually serves (`createGzip()`), the render-blocking sheet was **62,718 B raw
+/ 11,581 B gzipped** and carried two kinds of rule nothing eager could reach.
+
+**Rules nothing can render at all — 2,599 B raw, 418 B gzipped.** W-final bis
+removed the shadow-mode comparison screen (its catalogue, its route and
+`engine/shadow.ts`) and that entry concludes *"the rule is now a test"*, about
+a test that walks the CATALOGUE. The eighteen `.soc-shadow-*` rules were in no
+corpus — still commented *« n8n says X, we say Y »* — and across every commit
+in this repository's history those class names have appeared **only in
+`styles.css`**: nothing has ever rendered one. Four more are residue of C0.24's
+column regrouping (`.soc-row-id`, and `.soc-queue-lede` whose sentence now
+renders inside an `Explain` popover) and a statbar modifier nobody wrote
+(`.soc-stat-ok`); three in the deferred analysis sheet are the removed landing
+page's (`.vp-hero-lede`, `.vp-landing-steps`, `.vp-card-range`, −421 B raw).
+
+**Rules only a deferred chunk can reach — 2,150 B raw, 380 B gzipped.** C0.39
+put the Guide behind `React.lazy`, and `vulnpipe/diagrams.css` had already
+argued in its own header that rules follow whoever renders them. The Guide's
+OWN twenty-five selectors stayed in the sheet the first paint waits for. They
+are `src/components/docs.css` now, imported by `DocsPanel` and nothing else.
+
+Measured artifacts: render-blocking CSS **62,718 → 57,910 B raw (−7.7 %) and
+11,581 → 10,820 B gzipped (−6.6 %)**; the deferred Guide chunk's sheet 2,211 →
+4,472 B; the deferred analysis sheet 27,587 → 27,166 B; the eager JS chunk the
+same length to the byte. Nothing fails — it is a bill, and a bill shows up only
+if somebody looks.
+
+**What the ruler had to get right**, because this is the reusable half:
+
+- **Two claims, two granularities, and that removes the exemption list.**
+  *Unreachable* is a property of a CLASS (a descendant selector needs every one
+  of its classes to exist, so `.soc-shadow-count .soc-faint` is dead although
+  `.soc-faint` is live). *In the wrong sheet* is a property of a SELECTOR, or
+  the rule would demand a move it must not: `.soc-app > main > .vp-embed` and
+  `.soc-panel .vp-embed` are the CONSOLE's statement about where the merged
+  analysis section sits in its own layout, and they stay.
+- **A sheet is never in its own corpus**, or every class vouches for itself —
+  the `n8n-removed.test.ts` lesson. **A comment is not a render**, and four
+  components quote a selector while explaining a specificity decision. And a
+  SUBSTRING match called `.soc-shadow-bad` live because `soc-shadow-badge` is
+  written somewhere: whole-token comparison.
+- **The composed class is the hard part.** `soc-check-${c.status}` renders
+  `.soc-check-ok` and no literal says so, so a template prefix shields any
+  class starting with it whose remaining suffix carries **no hyphen** —
+  measured against all thirty-four composed sites in `src/`, every interpolated
+  value is a single enum token. Without the hyphen condition
+  `vp-${state.status}` shields all 183 analysis classes and the three dead
+  landing rules go unreported.
+- **The eager set is DERIVED** from the static-import closure of `main.tsx`,
+  which is also how the bundler decides the chunk, rather than listed: a list
+  is the exact-match set that has already cost this project every ingestion
+  endpoint.
+
+**Verification is a measurement, not an argument**, because a moved rule is
+LATER in the cascade than it was: Chromium over the built console with
+transitions killed first, **0 differences in computed type and geometry across
+34,416 readings of the Guide** (6 themes × 3 widths × 3 scenes, with a vacuity
+guard that every touched class rendered) and **23,694 readings of the nine
+other tabs** (2 themes × 3 widths), no horizontal overflow before or after. The
+split-off sheet keeps its `@media` block LAST, and a test claims it.
+
+**What stays open.**
+
+- **`vp-embed` is still described by the console's sheet**, and that is a
+  decision rather than an oversight: those two rules are about `.soc-app` and
+  `.soc-panel`, and moving a `soc-`-prefixed selector into
+  `vulnpipe/styles.css` would put a console global in the sheet `CLAUDE.md`
+  says carries none. The selector-level rule spares them by construction; if
+  anybody ever wants them moved, it is a prefix-boundary call, not a
+  performance one.
+- **The sweep sees class names, not rules nothing matches for another reason.**
+  An element selector for an element never rendered, a state that cannot occur
+  (`:focus-within` on a container with no focusable child), a `@supports` block
+  for a feature now universal — none of those is visible to it, and the header
+  says so rather than implying otherwise.
+- **`src/vulnpipe/styles.css` has no `@media`-nested dead rule today**, so the
+  claim that the sweep descends into at-rules is carried by a synthetic sample
+  rather than by the product. Stated because the next reader will wonder.
+
 ### ~~One question — is this address on the Internet? — asked in two places, and the IPv6 half of each was wrong~~ — closed 2026-12-03
 
 Carried in `NIGHTLY_LOG.md`'s standing leads since 11-27 as *"the consequence

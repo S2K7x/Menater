@@ -4,6 +4,235 @@
 written in this repository is English. The French entries below are kept as
 they were — they are memory about live code, and rewriting them would lose it.*
 
+## 2026-12-04 — Friday · Performance and cost
+
+**Subject**: **every sweep this project owns reads TypeScript, and the
+render-blocking stylesheet is where a byte costs most.** `n8n-removed.test.ts`,
+`dead-exports.test.ts` and `i18n/guide-boundary.test.ts` all read `.ts`/`.tsx`;
+**nothing read a `.css` file**. The one sheet in `<head>` carried 22 classes
+nothing in this repository has ever rendered — eighteen of them the
+shadow-mode comparison screen W-final bis removed, catalogue, route and
+`engine/shadow.ts` and all — plus the Guide's own 25 selectors, in the sheet
+C0.39 had deferred the Guide's chunk out of.
+
+**Result**: PR opened on `claude/sleepy-volta-40o9h8`. Two sheets trimmed
+(`src/styles.css` −209 lines, `src/vulnpipe/styles.css` −10), one new sheet
+(`src/components/docs.css`, the Guide's rules verbatim with its `@media` block
+moved to the end), one import added to `DocsPanel.tsx`, two claims in
+`heading-outline.test.tsx` re-pointed at the sheet those rules now live in, and
+one new test file (`src/css-reachability.test.ts`, **16 claims, 7 red on
+unmodified `main`**), plus `CLAUDE.md` (one traps row, the deferred-tabs
+paragraph, both suite counts), `ROADMAP.md` (a § 7 entry opened and closed with
+three residues named) and this journal. Console **2126 → 2142** (1 skipped),
+**2159 → 2175** with a real PostgreSQL. VulnPipe untouched; its suite was run
+anyway.
+
+**Note on the branch name.** `NIGHTLY.md` § 5 asks for
+`claude/nightly-YYYY-MM-DD-subject`; this session was handed
+`claude/sleepy-volta-40o9h8` with an instruction not to push anywhere else, as
+every session since 09-12 was. The `claude/` prefix — the part NIGHTLY.md calls
+mandatory — holds either way. **Eighty-sixth entry saying so**; it is a line in
+the routine's configuration, not a thing a night can fix.
+
+**Why this subject.** The calendar rule did not preempt: the baseline at
+`69c75d0` (= `origin/main`), after `npm ci` on both halves, was typecheck **0
+errors**, console **2126 passed | 1 skipped** (2159 with PostgreSQL, 0 skipped),
+VulnPipe **500 passed**, a clean build, and **no PR open**. Friday is
+performance and cost, and — like the five Fridays before it — § 7's
+Friday-shaped entries are each refused by their own text, so I measured rather
+than picked. In order: the eager JS chunk by sourcemap attribution; the console
+catalogue's 27 sections against their readers; the read path phase by phase
+against a real PostgreSQL 16.15; the assistant's prompt and tool schemas; then
+the stylesheets. The first four came back with nothing worth a change
+(numbers below). The fifth had never been looked at by anything.
+
+**What I measured, and what each measurement settled.**
+
+1. **The eager JS chunk is not where tonight's work was.** Sourcemap
+   attribution over this repository's own build: `react-dom` **39.4 %**,
+   `src/i18n/console.ts` **12.6 % (55,937 B)**, `src/i18n/dictionary.ts` 7.1 %,
+   then nine console screens at 1–5 % each. The dictionary is § 7's standing
+   refusal (28 call sites in 13 files). `console.ts` I checked properly for the
+   first time: **all 27 of its sections have an eager reader** — measured per
+   section with its byte weight, `settings` 13,511 B, `trace` 9,820, `ingestion`
+   7,604 — so there is no lazy-only half to split out. That closes the
+   obvious-looking idea.
+2. **The read path is now flat.** A real PostgreSQL 16.15, schema applied the
+   way `docker/init-db.sh` applies it, window seeded by driving the six
+   workflows (100 alerts → 500 runs, 4,100 steps). Medians of eleven: at the
+   **500-run ceiling** `recentRuns` 3.06 ms, `stepsOfMany` 9.37, `buildCases`
+   2.09, `computeMetrics` 0.05, **total 15.15 ms**; at the default 120-run
+   window **7.04 ms**. The 11-20 and 11-27 passes did their work — 11-27's own
+   ceiling figure was 33.54 ms.
+3. **`Date.parse` redundancy, the standing lead from 11-27, is real and
+   small.** Re-measured: **5,198 calls for 761 distinct strings, 6.8×** —
+   which reproduces that night's 5,198/792/6.6× almost exactly. The raw cost of
+   those 5,198 parses is **0.61 ms**, deduped **0.08 ms**, so the whole ceiling
+   of a decorate-sort-undecorate is **0.53 ms of a 15.15 ms path (3.5 %)**. Left
+   alone tonight, with the number, so the next Friday does not re-derive it.
+4. **The assistant's per-request prompt is in good shape.** 14 tools serialise
+   to **5,184 B (370 B/tool: 1,972 of description, 2,408 of schema)**, the
+   stable system prompt is **5,016 chars** and the volatile block 408 — a
+   **10,200-char cached prefix**, which is a cache write and not a per-request
+   bill. Nothing egregious.
+5. **The stylesheets had never been read by anything.** 62,718 B raw / 11,581 B
+   gzipped of render-blocking CSS, 22 unreachable classes in it and 25 selectors
+   only the deferred Guide can match.
+
+**What I learned that is written nowhere else.**
+
+1. **A sweep written for one language leaves a whole artifact uncovered, and
+   the artifact it left is the expensive one.** Three subtraction tests, all
+   reading TypeScript. The grep that finds this class of gap is not *who calls
+   this* but **which FILE TYPES does any test in this repository open** — the
+   answer was `.ts`, `.tsx`, `.yml`, `.json`, `.md`, and not `.css`.
+2. **W-final bis's own conclusion names the hole it left.** *"The rule is now a
+   test. `n8n-removed.test.ts` walks the whole catalogue"* — the catalogue. The
+   screen's stylesheet was never in any corpus, and its rules still carry the
+   comment *« n8n says X, we say Y »*, which is as clear a provenance as this
+   repository has ever had. The sweep that forbids the NAME passes over them
+   because a CSS comment is not user-facing, and it is right not to flag it.
+3. **The two findings need two granularities, and that is what removes an
+   exemption list.** *Unreachable* is per CLASS (a descendant selector needs
+   every class to exist: `.soc-shadow-count .soc-faint` is dead although
+   `.soc-faint` is live). *Wrong sheet* is per SELECTOR, because
+   `.soc-app > main > .vp-embed` and `.soc-panel .vp-embed` are the console's
+   statement about its own layout — per class they look like violations, per
+   selector they are correct and stay. I wrote the per-class version first and
+   it demanded a move that would have put a `soc-`-prefixed rule into the sheet
+   `CLAUDE.md` says carries no console globals.
+4. **A SUBSTRING match hid one of the eighteen dead classes.** My first probe
+   used `source.includes(cls)` and reported 21 unreachable; the whole-token
+   version reports 22, and the extra one is **`.soc-shadow-bad`** — a substring
+   of `soc-shadow-badge`, which IS rendered (AlertQueue, CaseView). A sweep can
+   be nearly right and be wrong about the one entry a reader would check.
+5. **The composed class is the whole difficulty, and the obvious rule shields a
+   whole sheet.** `soc-check-${c.status}` renders `.soc-check-ok` and no literal
+   says so, so a prefix has to shield. Shielding *any* suffix makes
+   `vp-${state.status}` cover all **183** analysis classes — and the three dead
+   landing-page rules go unreported. Requiring the suffix to carry **no
+   hyphen** is sound here, and that was measured and not assumed: all
+   **thirty-four** composed sites in `src/` interpolate a single enum token
+   (`status`, `tone`, `effect`, `verdict`, `weight`, `role`, severity, an index).
+6. **Two of my own rulers read the reassuring answer, and the second cost a
+   re-run.** The whole-console comparison first reported **2,900 differences**
+   — and every one was the same number per cell (2 px at 1280, 29 at 320, 259
+   on Settings): `getBoundingClientRect` is VIEWPORT-relative and the page was
+   left scrolled from the previous tab. With `scrollTo(0, 0)` added, six
+   survivors were a `.soc-faint` whose width moved 2.33 px, which turned out to
+   be **the clock** — `Read at 04:25:47 AM.` against `04:27:15 AM.`, because
+   the two runs were minutes apart. **Record the TEXT beside the geometry, or a
+   timestamp is a finding.** Final answer: **0 rect and 0 style differences**
+   in 23,694 readings, the only 84 changes being clock strings.
+7. **The byte split is worth stating because the two halves are not the same
+   kind of saving.** Of the render-blocking sheet's −4,808 B raw / −761 B
+   gzipped: **−2,599 / −418 is DELETED from the product** (plus −421 raw in the
+   deferred analysis sheet) and **−2,150 / −380 MOVED** to a chunk the browser
+   fetches only if somebody opens the Guide (+2,261 / +572 there). Quoting the
+   total as a deletion would be a claim the diff does not support.
+8. **The harness's "collected total" guard has a false-positive mode, and it is
+   the derived `describe` loop.** Two of nineteen mutations were reported BROKEN
+   because they changed the number of tests collected (48 → 49 and → 46): the
+   per-sheet claims are generated from the sheet set and from the eager-sheet
+   set, so a mutation that adds a sheet or empties that set changes the SHAPE of
+   the suite. Both are red when run by hand (3 failures and 1). The guard is
+   still right to refuse to read them as survivals — it just cannot judge them.
+9. **Two of my survivors were real holes, not equivalences, and splitting the
+   two predicates into functions is what let a mutation reach them.** Dropping
+   the comma split and dropping the `@media` recursion both survived the first
+   pass, because on a clean sheet both answers are empty either way. A synthetic
+   sample carrying a comma'd selector (`.soc-panel, .soc-doc-lede`) and an
+   at-rule-nested one kills both — and that same sample is what kills the
+   filter that keeps one finding from being reported under two names.
+
+**Do not redo.**
+
+- **Do not move `.soc-app > main > .vp-embed` or `.soc-panel .vp-embed` into
+  `vulnpipe/styles.css`.** They describe the console's own layout; that sheet
+  deliberately carries no console global. The selector-level rule spares them by
+  construction, so nothing is pushing for it.
+- **Do not key the wrong-sheet rule on CLASSES.** It then demands exactly the
+  move above, and reports every dead class a second time under the wrong
+  remedy.
+- **Do not let a composed prefix shield a hyphenated suffix.** It silences 183
+  classes in one line; learning 5, and a mutation carries it.
+- **Do not put the Guide's sheet back in `main.tsx`** — the kind regression,
+  and the whole saving. Mutation M6, red on three claims.
+- **Do not put the split sheet's `@media` block anywhere but last.** Moved to
+  the top it silently stops overriding; M8, red on two.
+- **Do not chase `Date.parse` in `buildCases` as a performance subject.** 0.53
+  ms of 15.15; learning 3. If it is ever done, do it for the clarity of
+  `cases.ts:550`, not for the milliseconds.
+- **Do not try to split `src/i18n/console.ts`.** All 27 sections have an eager
+  reader; learning 1.
+- **Do not profile this console's read path without a database** (11-27's
+  lesson, re-confirmed) and **do not seed it with a pinned clock**: `now: () =>
+  NOW` gives every run the same `started_at`, which reported `Date.parse` at
+  **35.3× redundancy against a true 6.8×**. A fake clock is the right tool for
+  a behaviour test and the wrong one for measuring distinctness.
+
+**Found and NOT fixed, with why.**
+
+- **`cross-spawn` 7.0.6 carries a CRITICAL advisory in VulnPipe's PRODUCTION
+  tree** (GHSA-ghv9-86vm-4v8m and GHSA-m6qr-m48x-3xhh, command and argument
+  injection on **Windows** when spawning batch files), reached through
+  `@modelcontextprotocol/sdk` 1.32.1. `npm audit` on `VulnPipe/` reports it
+  after a clean `npm ci`; the console's tree is 0 vulnerabilities. Not touched
+  tonight because a lockfile refresh is the Sunday subject this repository has
+  done four times and has a written method for (floors per resolution in
+  `src/lockfile.test.ts`, the `libc` metadata npm 10.9.x deletes, the
+  reachability probe with its controls), and because the advisory is
+  Windows-only against a product whose normal deployment is Linux containers.
+  **It is the first item for the next maintenance night**, and the probe to run
+  is whether `cross-spawn` loads at all on the five SDK entry points this half
+  imports.
+- **`http_status` is `null` on the Lookup tab's size refusal** — says *no
+  answer came back* about a source that answered 200. The `res` is out of scope
+  in that `catch`, so it is a restructuring of `callProvider`. § 7, unchanged.
+- **`Date.parse` in `cases.ts`**, with tonight's numbers; see above.
+- **The two n8n-era root directories** (`schemas/`, `slack/`) and **both
+  services still `listen(PORT)` with no host** — unchanged.
+- **Standing leads, re-checked tonight and unchanged**: the relay's missing
+  deadline (§ 7, measured 11-04, still the sharpest non-J0 item); the
+  wrong-SHAPE model fallback reported as `fallback_api_unavailable`; the ATT&CK
+  tagging cost over an uncapped `raw_log`; the arbiter's own answer spread in
+  unvalidated; `secretMatches`'s comment claiming a digest it does not compute;
+  `connectionString(false)` with no caller; `finding_id` travelling unfenced;
+  `.soc-warn-note` as a `<span>` on one Settings field; `var(--accent)` as text
+  failing WCAG 1.4.3 on three themes; the French comments under
+  `server/engine/`; `VulnPipe/src`'s 180 flagged literals; the two timestamps
+  `routes/rules.ts` composes and the INSERT discards.
+
+**Verified** (Node 22.23.5, npm 10.9.9, PostgreSQL 16.15, Chromium via
+Playwright; every command run and its output read):
+
+| Command | Result |
+|---|---|
+| `npm ci` (both halves) | console 0 vulnerabilities; VulnPipe **1 critical** (`cross-spawn`, above) |
+| baseline typecheck / test / build (console) | **0 errors**, **2126 passed \| 1 skipped**, clean |
+| baseline `npm test` with `MENATER_TEST_PG` | **2159 passed \| 0 skipped** — what CI runs |
+| baseline `npm test` (VulnPipe) | **500 passed** |
+| RED — the FINAL test file against unmodified `main` | **7 failed \| 8 passed (15)**, naming the 22 unreachable classes, the three in the analysis sheet, the 25 misplaced selectors and the sheet that does not exist yet. The 8 green are the instrument's own claims and the corpus floors, and they pass before AND after on purpose |
+| `npm run typecheck` (console, after) | **0 errors** |
+| `npm test` (console, after) | **2142 passed \| 1 skipped**, 143 files |
+| `npm test` with `MENATER_TEST_PG`, real PostgreSQL 16.15 | **2175 passed \| 0 skipped** |
+| `npm run build` | clean |
+| `npm run typecheck` / `npm test` (VulnPipe) | **0 errors**, **500 passed** — untouched, run anyway |
+| render-blocking CSS, as `static.ts` serves it | 62,718 → **57,910 B raw (−7.7 %)**, 11,581 → **10,820 B gzipped (−6.6 %)** |
+| of which deleted from the product | −2,599 B raw / −418 gzipped (console) + −421 B raw (analysis sheet) |
+| of which moved to the deferred chunk | −2,150 B raw / −380 gzipped, arriving as +2,261 / +572 in `DocsPanel-*.css` |
+| eager JS chunk | 447,046 B raw before and after; gzipped 130,051 → 130,050, the one byte being the asset name it preloads |
+| Guide, Chromium, 6 themes × 3 widths × 3 scenes | **54 cells, 34,416 element readings, 0 differences** in computed type and geometry; vacuity guard: all 15 touched classes rendered |
+| nine other tabs, 2 themes × 3 widths | **54 cells, 23,694 readings, 0 rect and 0 style differences**; 84 text changes, all of them the clock |
+| horizontal overflow at 320 / 375 / 1280 px | **none**, before and after |
+| mutation | **19 mutations, 17 killed, 0 survived, 2 shape-changing** (hand-judged RED at 3 and 1 failures); control GREEN first AND last, 48 collected on every run |
+
+The read-path and token probes lived in `dashboard/scripts/` and are
+**deleted**; the measurement harnesses, the mutation harness and the two JSON
+snapshots lived in the scratchpad; the throwaway PostgreSQL lived under
+`/var/tmp` and is stopped and removed with its user. `git status` shows only the
+intended paths.
+
 ## 2026-12-03 — Thursday · Bugs and technical debt
 
 **Subject**: **one question — *is this address on the Internet?* — asked in two
