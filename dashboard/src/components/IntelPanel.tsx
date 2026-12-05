@@ -685,7 +685,18 @@ export function IntelPanel({ prefill }: { prefill?: { value: string; n: number }
                   {p.env ? ` · ${p.env}` : ''}
                 </p>
                 {!p.configured ? (
-                  <a href={p.signup} target="_blank" rel="noreferrer noopener" className="soc-secondary soc-icon-button">
+                  /* The source is in the name: this link repeats once per
+                     unconfigured row, and on an install with no keys the fold
+                     above opens itself, so all of them are on screen at once
+                     — six links to six different third parties, all called
+                     « Get a key ». */
+                  <a
+                    href={p.signup}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="soc-secondary soc-icon-button"
+                    aria-label={t.getKeyFor(p.label)}
+                  >
                     <Icon name="external" size={14} /> {t.getKey}
                   </a>
                 ) : null}
