@@ -111,7 +111,18 @@ export function SetupChecklist({
               {r.ok ? null : <span className="soc-setup-hint">{r.hint}</span>}
             </div>
             {r.ok ? null : (
-              <button type="button" className="soc-secondary" onClick={() => onGoTo(r.go)}>
+              /* THE ROW IS IN THE NAME. Four of these are on screen at once on
+                 a fresh install and they lead to three different sections, so
+                 « Set it » alone is four identical controls — the rule
+                 `CLARITY.md` § 8 already states for a row of icon buttons,
+                 and the visible word stays in the name because WCAG 2.2
+                 § 2.5.3 asks for it. */
+              <button
+                type="button"
+                className="soc-secondary"
+                aria-label={t.gotoFor(r.label)}
+                onClick={() => onGoTo(r.go)}
+              >
                 {t.goto}
               </button>
             )}

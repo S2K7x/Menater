@@ -611,6 +611,18 @@ export interface ConsoleDictionary {
     readAll: string;
     markRead: string;
     markUnread: string;
+    /**
+     * The dismiss button's accessible name, and the notice it files.
+     *
+     * The button holds a drawing and nothing else, so nothing else names it.
+     * « Mark as read » on its own, three times over on the Health tab, does
+     * not say WHICH warning is about to be filed — and a notice is this
+     * console saying something is wrong. The notice is not truncated into the
+     * name: two findings that open on the same words would collide again, and
+     * a label that can collide rebuilds the defect.
+     */
+    markReadOf: (what: string) => string;
+    markUnreadOf: (what: string) => string;
     count: (n: number) => string;
     showRead: (n: number) => string;
     hideRead: string;
@@ -747,6 +759,17 @@ export interface ConsoleDictionary {
     ready: string;
     noKey: string;
     getKey: string;
+    /**
+     * The same link, and the source it signs you up to.
+     *
+     * The catalogue offers one per unconfigured source, and on an install with
+     * no keys at all the fold opens itself — so « Get a key », six times over,
+     * is what somebody hears on arrival, about six different third parties.
+     * The visible word stays in the name: WCAG 2.2 § 2.5.3 asks for it, and a
+     * list whose rows are meant to be compared must not read differently per
+     * row.
+     */
+    getKeyFor: (source: string) => string;
     freeSource: string;
     covers: string;
     keptFor: (hours: number) => string;
@@ -836,6 +859,15 @@ export interface ConsoleDictionary {
       readyHint: string;
       blocked: (n: number) => string;
       goto: string;
+      /**
+       * The same button, once per missing item, and the item it leads to.
+       *
+       * Four of these are on screen on a fresh install — and they jump to
+       * three different sections — so « Set it » alone leaves the only way of
+       * finding out which is which to press one. On the screen whose whole
+       * job is to say what is missing before an alert can be triaged.
+       */
+      gotoFor: (item: string) => string;
       items: {
         secret: string; secretHint: string;
         mode: string; modeHint: string;
@@ -1932,6 +1964,8 @@ const EN: ConsoleDictionary = {
     readAll: 'Mark all as read',
     markRead: 'Mark as read',
     markUnread: 'Mark as unread',
+    markReadOf: (what) => `Mark as read: ${what}`,
+    markUnreadOf: (what) => `Mark as unread: ${what}`,
     count: (n) => `${n} unread message${n > 1 ? 's' : ''}`,
     showRead: (n) => `${n} acknowledged — show`,
     hideRead: 'Hide acknowledged messages',
@@ -2108,6 +2142,7 @@ const EN: ConsoleDictionary = {
     ready: 'Ready',
     noKey: 'No key',
     getKey: 'Get a key',
+    getKeyFor: (source) => `Get a key: ${source}`,
     freeSource: 'No key needed',
     covers: 'Covers',
     keptFor: (hours) => `Answers kept ${hours} h`,
@@ -2218,6 +2253,7 @@ const EN: ConsoleDictionary = {
         'The endpoint is open, the model is reachable, and a source can send its alerts.',
       blocked: (n) => `${n} thing${n > 1 ? 's' : ''} left to set`,
       goto: 'Set it',
+      gotoFor: (item) => `Set it: ${item}`,
       items: {
         secret: 'Shared secret',
         secretHint:

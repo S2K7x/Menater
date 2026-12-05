@@ -4,6 +4,164 @@
 written in this repository is English. The French entries below are kept as
 they were — they are memory about live code, and rewriting them would lose it.*
 
+## 2026-12-05 — Saturday · Interface, clarity, accessibility
+
+**Subject**: **a sweep whose scope is the list of screens that existed when it
+was written.** `CLARITY.md` § 8 holds the rule — *« when the control repeats
+per row, the label names the ROW: twenty identical « Delete » buttons name
+nothing, and one of them is the one that deletes »* — and
+`icon-controls.test.ts` enforces it, over *« the four screens that render
+REPEATED ROW CONTROLS »*, saying in its own header that it is *« not a claim
+about every screen in the console »*. Three other lists render a repeated
+control with a WORD on it, so the unnamed-control sweep had nothing to say
+about any of them, and all three were named after the action alone.
+
+**Result**: PR opened on `claude/sleepy-volta-4jklgk`. Three components
+(`SettingsSetup.tsx`, `Notices.tsx`, `IntelPanel.tsx`), four catalogue keys,
+one new test file (`src/components/repeated-control-names.test.tsx`, **7
+claims, 5 red on unmodified components**), plus `CLAUDE.md` (one traps row,
+both suite counts), `CLARITY.md` (§ 8's icon-control row extended with the half
+its own sweep could not see), `ROADMAP.md` (§ 3 C0.50, one § 7 entry opened for
+a human) and this journal. Console **2142 → 2149** (1 skipped), **2175 → 2182**
+against a real PostgreSQL 16.15. VulnPipe untouched; its suite was run anyway
+(500 passed).
+
+**Note on the branch name.** `NIGHTLY.md` § 5 asks for
+`claude/nightly-YYYY-MM-DD-subject`; this session was handed
+`claude/sleepy-volta-4jklgk` with an instruction not to push anywhere else, as
+every session since 09-12 was. The `claude/` prefix — the part NIGHTLY.md calls
+mandatory — holds either way. **Eighty-seventh entry saying so**; it is a line
+in the routine's configuration, not a thing a night can fix.
+
+**Why this subject.** The calendar rule did not preempt: the baseline at
+`ecdf407` (= `origin/main`), after `npm ci` on both halves, was typecheck
+**0 errors**, console **2142 passed | 1 skipped**, VulnPipe **500 passed**, a
+clean build, and **no PR open**. Saturday is interface, clarity and
+accessibility, and `CLARITY.md` § 7 says what to do rather than what to pick:
+measure screens in a browser, with data of the right shape. So I stood the real
+console up (`server/api.ts` with `MENATER_CONFIG` pointing at a throwaway
+config carrying `console.forceDemo: true` — the sample set needs no database
+and no model key) and swept the built interface in Chromium 1243 over the ten
+tabs, their sub-tabs and the states, at 1280 / 375 / 320 px.
+
+**What the sweep settled, in order.**
+
+1. **No horizontal overflow anywhere.** The ten tabs and the sub-tabs and
+   states I could reach measured `document.scrollWidth == window.innerWidth` at
+   320 and 375 px. C0.42 and C0.45 did their work; there is nothing left for a
+   night to find on the destinations.
+2. **No unnamed control anywhere**, read out of Chromium's own AX tree with
+   every fold forced open: **0 of 212 controls** across the ten tabs. That is
+   `icon-controls.test.ts`'s subject, and it holds.
+3. **No skipped heading level on any screen I measured**, outlines walked from
+   the root. One reading needs explaining rather than filing: **the Rules tab
+   measures `h1` and nothing else on this install**, because with no database
+   `/api/rules` answers 503 and `RulesPage` takes its failure branch — which
+   keeps the page head and drops the editor and the test bench, exactly as
+   `CLAUDE.md`'s *« a whole screen replaced by its own failure »* row says it
+   should. Not a defect; a state — and it means C0.48's four click-into states
+   are not reachable from this environment, so this night re-measured none of
+   them.
+4. **What nothing had ever looked at is a name appearing TWICE.** Grouped by
+   `(role, accessible name)`, with the folds in the state they ship in:
+   Settings **4x `SET IT`** on all nine sub-tabs, Health **3x `Mark as read`**,
+   Lookup **6x `GET A KEY`** once the catalogue fold is open — and that fold
+   opens itself when coverage is zero. Plus two pairs that are not row
+   repetition and are in § 7.
+
+**What I learned that is written nowhere else.**
+
+1. **A sweep that is honest about its scope is still a sweep that goes stale.**
+   `icon-controls.test.ts` says out loud that it covers four screens and is not
+   a claim about the console. That sentence is why nobody re-ran the question:
+   the limitation was documented, so it read as a decision rather than as a
+   hole. The grep that finds this class is not *who calls the thing you fixed*
+   — it is **what does the RULE say, and where else is the rule true**. § 8's
+   wording is « when the control repeats per row », and nothing in it says the
+   control has to be icon-only; all three instances found tonight carry a word.
+2. **The 4.1.2 fix is what hid the 2.4.4 one.** Every one of these controls HAS
+   a name — that is what the earlier pass bought — so the only sweep that
+   existed, « is anything unnamed », answered *no* on all three. A guard that
+   measures the absence of a name cannot see a name that is not distinguishing.
+3. **WCAG 2.5.3 decides the SHAPE of the remedy, and it is the thing I would
+   have got wrong.** My first instinct was to replace « Set it » with the row's
+   name. Label in Name (level A) requires the visible label's text to be
+   contained in the accessible name, so that trades one level-A failure for
+   another — and on a list whose rows exist to be compared it also puts a
+   different word on screen in each row. The name is EXTENDED. Two tests claim
+   that side and pass before AND after.
+4. **A truncated label can collide, which is the argument for not truncating
+   one.** The notice's name carries its whole text (`Mark as read: <the
+   finding>`), which is long and reads as noise next to the banner that just
+   said it. The reason it is not cut to a prefix is that two findings opening
+   on the same words would then share a name again — the defect rebuilt inside
+   its own repair. The mutation that cuts it to four characters is red.
+5. **My first ruler flagged six links Chromium names perfectly.** A DOM
+   approximation (`aria-label` / `innerText` / `title` / wrapping `<label>`)
+   reported the Lookup catalogue's six `Get a key` links and three `Copy`
+   buttons as UNNAMED. They are all named: their text sits inside a closed
+   `<details>`, where `innerText` is `''`. Chromium's AX tree says 0 unnamed on
+   that screen. Same family as a contrast sampled during the theme cross-fade —
+   and the reason the test harvests names through Testing Library's own `name`
+   matcher instead.
+6. **A `name` matcher is a function, which makes harvesting names free.**
+   `queryAllByRole(role, { name: (n, el) => { collect(el, n); return false } })`
+   is handed every candidate's accessible name and returns nothing; the names
+   are the side effect. Same computation `getByRole({ name })` uses, no new
+   dependency, nothing hand-rolled to agree with whatever the fix wrote.
+7. **The composite-role sweep read a widget that is not on screen.** Every tab
+   reported a `role="tablist"` called `vp-target-tabs` — the scan launcher's
+   target bar — including tabs that cannot contain it. The Code tab is mounted
+   on its first visit and KEPT mounted (so a running scan is not cut), so after
+   one visit it is in the DOM everywhere, hidden. My composite query had no
+   `offsetParent` filter where the control query did. Filtered, the real answer
+   is one stop in the tab order on every composite widget, i.e. C0.32 holds.
+8. **`forceDemo` is the cheapest way to review this console with data.** No
+   database, no model key: `snapshot.ts` answers `demoSnapshot` and the sample
+   set deliberately covers a fallback verdict, degraded enrichment, an expired
+   approval and a lost audit row. That last one is what produces the three
+   Health notices this night is about — the defect needed three findings to be
+   visible at all, and the sample set is what provides them.
+9. **A real PostgreSQL is available in this environment, and the arithmetic
+   was right.** `/usr/lib/postgresql/16` is installed; `initdb` refuses to run
+   as root, so it runs as `nobody` on a directory under `/var/tmp` (the
+   scratchpad is not readable by that user). 2149 + 33 = 2182 is what the
+   `MENATER_TEST_PG` run really printed, measured rather than derived.
+
+**Do not redo.**
+
+- **Do not replace the visible word with the row's name.** WCAG 2.2 § 2.5.3,
+  and the mutation that does it (`getKeyFor: (source) => source`) is red.
+- **Do not truncate the notice's name.** Two findings opening on the same words
+  collide again; mutation M5 is red.
+- **Do not group the sweep by SCREEN instead of by list.** Two buttons in two
+  different lists sharing a word are not a finding; mutation M9 is red.
+- **Do not fix the two `COPY` buttons with an `aria-label`.** Their visible
+  label already exists as a sibling `.soc-kicker` — the move there is
+  `aria-labelledby`, and it meets `CopyBlock`/`CopyLine` being two copies of
+  one component. § 7.
+- **Do not hide the save bar on Settings → Assistant** to settle its two
+  `SAVE` buttons. That sub-tab carries page-draft settings of its own (the
+  provider, the model, the step cap), so hiding the bar removes the only way to
+  save them. § 7, as a decision for a human.
+- **Do not trust a DOM approximation of an accessible name**, in either
+  direction. It over-reported by six here; the previous pass recorded it
+  over-reporting by thirty-eight.
+
+**Verified**: `cd dashboard && npm run typecheck` → **0 errors**; `npm test` →
+**144 files, 2149 passed | 1 skipped**; `MENATER_TEST_PG=postgres://menater@127.0.0.1:5432/menater_test npm test`
+→ **2182 passed | 0 skipped** against a real PostgreSQL 16.15 with the schema
+applied the way `docker/init-db.sh` applies it; `npm run build` → clean, and the
+render-blocking stylesheet keeps its content hash (`index-D4ar0pPm.css`), i.e.
+byte-identical. `cd VulnPipe && npm test` → **500 passed** (untouched).
+The new file alone: **7 passed**, and **5 failed | 2 passed** with the three
+`aria-label`s reverted to as-shipped. **9 mutations, 9 killed**, the control
+green first AND last, every mutation seen to apply and its collected total
+compared against the control's. Re-measured in Chromium after the fix: the
+three repetitions gone, with the folds shipped and with every fold forced open.
+
+---
+
 ## 2026-12-04 — Friday · Performance and cost
 
 **Subject**: **every sweep this project owns reads TypeScript, and the

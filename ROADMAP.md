@@ -1119,6 +1119,30 @@ and the real six workflows, and fixed as a subtraction.*
 | **The screen, measured in Chromium at 320 / 375 / 1280** | 10 tabs and 10 panels → **9 and 9**, one panel per tab both times and no orphan. Tab-bar `scrollWidth` 1577 → **1411** at 320 and 375 px, 2050 → **1819** at 1280 px (client 1230), so the overflow that *« scrolls without looking like it scrolls »* shrinks by 231 px. **No horizontal overflow at any width, before or after**; one `h1`, outline `h1 h2 h2` unchanged. Render-blocking sheet **byte-identical** (same hash); eager chunk 450.65 → **447.04 kB raw, 131.80 → 131.16 gzipped** |
 | **Verified** | **13 new tests, 5 red on unmodified code** — and the 8 green ones are the measurement, not an oversight: three are boundaries claimed on purpose, and the rest are the values where the two stores agreed by coincidence. **7 mutations, 7 killed**, control green first AND last, every mutation seen to change its file and its collected total compared against the control's. Console suite 2087 → **2100** (1 skipped), **2133 with a real PostgreSQL 16** — measured, not derived. VulnPipe untouched, 480 passed |
 
+### C0.50 ✅ — Four identical buttons, on the screen that says what is missing
+
+*Not a heading pass. `CLARITY.md` § 8 already holds the rule — « when the
+control repeats per row, the label names the ROW » — and `icon-controls.test.ts`
+already enforces it, over the four screens that render a row of ICON buttons,
+saying in its own header that it is « not a claim about every screen in the
+console ». Three other lists render a repeated control with a WORD on it, so
+the unnamed-control sweep had nothing to say about them, and all three were
+named after the action alone.*
+
+| Point | Detail |
+|---|---|
+| **The measurement** | Chromium 1243 on this repository's own build, served by `server/static.ts`, the ten tabs and twenty-six sub-tabs and states, with the folds **in the state they ship in** — accessible names read out of CDP `Accessibility.getFullAXTree` and **walked from the root**, grouped by `(role, name)`. `Settings` (all nine sub-tabs) **4x `button :: SET IT`**; `Health` **3x `button :: Mark as read`**; `Lookup` **6x `link :: GET A KEY`** with the source catalogue opened — and that fold **opens itself** when coverage for the kind you asked about is zero, i.e. on the install nobody has put a key in |
+| **None of the three is one press repeated** | The checklist's four buttons jump to **three different sections**, and the checklist is the first thing Settings shows — the screen whose whole job is to say what is missing before an alert can be triaged. The three dismiss buttons file **three different warnings**, and a notice is this console saying something is wrong: pressing the wrong one acknowledges a finding nobody read. The six links open **six different third parties** |
+| **WCAG § 4.1.2 was already satisfied, and that is the point** | Every one of them HAS a name — that is what the earlier pass bought, and it is why no sweep fired. What is not satisfied is the sentence above: a reader walking the checklist hears « Set it, button » four times, and the way to learn which is which is to press one |
+| **The visible word STAYS, and that is half the fix** | WCAG 2.2 § 2.5.3 (Label in Name, level A) requires the visible label's text to be contained in the accessible name, so replacing « Set it » with the row's name trades one level-A failure for another — and it would put a different word on screen in each row of a list whose rows exist to be compared. The name is EXTENDED (`Set it: Shared secret`, `Get a key: AbuseIPDB`, `Mark as read: <the finding>`), and two tests claim that side and pass BEFORE and after |
+| **The notice is not truncated into its name** | `Mark as read: ` plus the title when there is one and the text otherwise — the same pair `noticeId` keys on. A label cut to a prefix is one two findings opening on the same words would collide on, which rebuilds the defect inside its own repair; the mutation that cuts it to four characters is red |
+| **The guard is a subtraction over the RENDERED tree** | Controls are grouped by the row they sit in (`li`, `tr`, `.soc-banner`) and no accessible name may appear in two rows of ONE list. The container is the row's **parent**, so two buttons in two different lists that happen to share a word are not a finding — the mutation that groups by screen instead is red. Nothing in it names a screen, so a fourth list is covered the day somebody writes it, which is the half `icon-controls.test.ts` could not have |
+| **It carries what it EXAMINED** | A floor on lists and rows walked. Without it the mutation that points the row selector at nothing passes over everything — the shape `CLARITY.md` § 7 records for a monotonicity claim on a screen with one heading |
+| **The instrument is Testing Library's own name computation** | Harvested through a `name` matcher, which is a FUNCTION: it is handed each candidate's accessible name and always answers false, so the query returns nothing and the names are the side effect. No new dependency, and not a hand-rolled reading of `aria-label`, which would agree with whatever the fix wrote. The first DOM approximation of this sweep flagged **six links Chromium names perfectly** (text inside a closed `<details>`), which is this project's own warning about a ruler reading the reassuring answer |
+| **Nothing visual moved** | An `aria-label` cannot change a layout: the built render-blocking stylesheet is **byte-identical** (same content hash, `index-D4ar0pPm.css`), no visible string changed, no class, no colour, no token, no heading, no control added or removed. Re-measured in Chromium after the fix: the three repetitions are gone at 1280 px, with the folds shipped AND with every fold forced open |
+| **Cost** | Three components, four catalogue keys, one test file. **7 tests, 5 red on unmodified components**, 2 boundaries green before AND after on purpose; **9 mutations, 9 killed**, control green first and last, every mutation seen to apply and its collected total compared against the control's. Console suite **2142 → 2149** (1 skipped), **2175 → 2182** against a real PostgreSQL 16.15 |
+| **What stays open, measured** | Two more duplicate pairs, both left alone because their remedy is a different mechanism — § 7 below holds them |
+
 ### C0.48 ✅ — The Rules tab skipped a level in every state you click into
 
 *Fifth instance of the shape C0.44, C0.45, C0.46 and C0.47 each fixed, and the
@@ -3166,6 +3190,48 @@ second time over the same store — is a decision about navigation, and this
 pass deliberately did not take it: a second mount is one component and one
 store, so it could not reintroduce the divergence, but it is still a product
 choice about where people look.
+
+### Two controls named « Copy » on one screen, and two named « Save » — found 2026-12-05
+
+Measured by C0.50's sweep and deliberately left out of it: both are duplicate
+accessible names on one screen, and neither is a control repeating per ROW, so
+neither takes that fix.
+
+**Settings → Database answers `2x button :: COPY`**, as shipped and with no
+fold involved: the connection string and the `psql` command that applies the
+schema. Settings → Ingestion answers **3x** with both procedure folds open (the
+endpoint, the install script, the `ossec.conf` block). Each of them sits in a
+`<div>` beside a `<span class="soc-kicker">` that NAMES it on screen — so the
+remedy is to make that visible label programmatic (`aria-labelledby` on the
+button, pointing at the kicker), which is the opposite move from C0.50's: there
+the name had to be extended because the row's name was elsewhere in the row;
+here the label already exists and is simply not attached.
+
+Two things make it bigger than one attribute. The kicker has no `id`, and
+minting one per instance is fine; but `CopyBlock` (`SettingsPage.tsx`) and
+`CopyLine` (`SettingsSetup.tsx`) are **two copies of the same component** —
+`CopyLine`'s own header says it exists *« without the import cycle »* — so
+fixing one leaves the other, and fixing both without merging them writes the
+same five lines twice. And `CopyLine`'s two label-less uses are inside folds
+whose summary names them (`Install`, `Paste into /var/ossec/etc/ossec.conf`),
+which is a third shape: there the name to point at is the summary's, not a
+kicker's.
+
+**Settings → Assistant answers `2x button :: SAVE`**, and that one is a product
+decision rather than a labelling defect. One is `soc-secondary` and writes the
+provider's key to the 0600 credential store; the other is the page's
+primary-coloured save bar and writes `config.json`. `SettingsPage.tsx`'s own
+comment describes exactly this hazard — *« Showing a second, larger,
+primary-coloured "Save" that writes somewhere else — right under a panel that
+has its own — is how someone types a key, presses the wrong button, and watches
+it not be saved »* — and hides the bar for `credentials` and for `code`. It does
+not hide it for `assistant`, and it is right not to: that sub-tab also carries
+the provider, the model and the step cap, which ARE page-draft settings, so
+hiding the bar would remove the only way to save them. The three answers
+somebody could pick between: word the two buttons differently (a visible string
+change, on the screen where a key is typed), split the key panel out of the
+sub-tab the way `credentials` is split, or leave it. None of the three is a
+measurement.
 
 ### The family of declarations with writers and no readers has no ruler — measured 2026-11-29
 

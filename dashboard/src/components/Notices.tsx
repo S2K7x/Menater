@@ -148,6 +148,13 @@ export function NoticeList({ notices }: { notices: Notice[] }) {
 
       {shown.map((n) => {
         const isRead = read.has(n.id);
+        /* WHICH notice this button files. It holds a drawing and nothing else,
+           so nothing else names it, and three of them sit on the Health tab of
+           an install with three findings. The title when there is one, the
+           text otherwise — the same pair `noticeId` keys on, and never a
+           truncation of it: two findings opening on the same words would
+           collide again. */
+        const what = n.title ?? n.text;
         return (
           <div
             key={n.id}
@@ -162,7 +169,7 @@ export function NoticeList({ notices }: { notices: Notice[] }) {
               type="button"
               className="soc-notice-dismiss"
               title={isRead ? t.markUnread : t.markRead}
-              aria-label={isRead ? t.markUnread : t.markRead}
+              aria-label={isRead ? t.markUnreadOf(what) : t.markReadOf(what)}
               onClick={() => (isRead ? markUnread([n.id]) : markRead([n.id]))}
             >
               <Icon name={isRead ? 'refresh' : 'cross'} size={14} />
