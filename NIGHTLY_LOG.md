@@ -4,6 +4,219 @@
 written in this repository is English. The French entries below are kept as
 they were — they are memory about live code, and rewriting them would lose it.*
 
+## 2026-12-06 — Sunday · Maintenance and state of the project
+
+**Subject**: **a critical advisory in VulnPipe's production tree — and the
+first one in this project's floor list whose package actually LOADS.**
+`cross-spawn` 7.0.6 arrives through `@modelcontextprotocol/sdk` 1.32.1 and
+carries three advisories, the binding one GHSA-w3gc-668g-rf8f at **CVSS 8.1**
+(`>=7.0.0 <7.1.1`, command injection on Windows when the command is not a
+plain program name or path). Under `npm ci`, two typechecks, two suites and a
+build, all green over it — the seventh time that sentence has been written
+here.
+
+**Result**: PR opened on `claude/sleepy-volta-7p2a2a`. Three lines of
+`VulnPipe/package-lock.json` (7.0.6 → **7.1.2**), one row of
+`ADVISORY_FLOORS` in `VulnPipe/src/lockfile.test.ts` (**+2 tests, both red on
+the unmodified lockfile**), plus `CLAUDE.md` (one traps row, the VulnPipe suite
+count), `ROADMAP.md` (the `npm audit` § 7 row's ninth data point) and this
+journal. `npm audit`: VulnPipe **1 critical → 0**, console **0 → 0**. VulnPipe
+**500 → 502**; the console is **untouched** — no file under `dashboard/`
+changed, and its suite, typecheck and build were run anyway and are unmoved
+(2149 | 1 skipped, 0 errors, same build hashes).
+
+**Note on the branch name.** `NIGHTLY.md` § 5 asks for
+`claude/nightly-YYYY-MM-DD-subject`; this session was handed
+`claude/sleepy-volta-7p2a2a` with an instruction not to push anywhere else, as
+every session since 09-12 was. The `claude/` prefix — the part NIGHTLY.md calls
+mandatory — holds either way. **Eighty-eighth entry saying so**; it is a line
+in the routine's configuration, not a thing a night can fix.
+
+**Why this subject.** The calendar rule did not preempt: the baseline at
+`c402045` (= `origin/main`), after `npm ci` on both halves, was typecheck **0
+errors**, console **2149 passed | 1 skipped**, VulnPipe **500 passed**, a clean
+build, and **no PR open**. Sunday's theme lists dependencies first and limits
+them to *known vulnerabilities*, and there was one — named, and handed over, by
+the night of 12-04, which recorded it as *« the first item for the next
+maintenance night »* and named the probe to run: **whether `cross-spawn` loads
+at all on the five SDK entry points this half imports.** That handoff is the
+reason this night had a subject at all, and the probe returned the opposite of
+the answer it was written expecting.
+
+**What I learned that is written nowhere else.**
+
+1. **The reachability instrument this project built answers *loaded* here, and
+   settles nothing.** Six advisory rows in `ADVISORY_FLOORS` justify their
+   urgency with a load count, and all six read **0 on the five entry points
+   this half imports, against N on a control**. Measured tonight with the same
+   instrument and in the same run — both axes, because CLAUDE.md records an
+   ESM-only hook reporting `fast-uri: 0` once: **6 CJS loads + 1 ESM resolution
+   on `client/stdio.js`, and the same 6 + 1 on
+   `src/nodes/shared/mcp-client.ts`**, the module every detection node imports,
+   against **0** on `server/mcp.js`, `server/stdio.js`, `client/index.js` and
+   `inMemory.js` and **0** on both controls (`server/streamableHttp.js`,
+   `client/sse.js`). The import is TOP-LEVEL, so `connectStdio` does not have
+   to be called for the package to be in the graph. So the instrument measures
+   whether the code is PRESENT, and this defect is about the PLATFORM: a load
+   count decides urgency only while it reads zero.
+2. **What settled it is per-advisory, and it does not transfer.** Read out of
+   the vulnerable version's own source rather than reasoned: in 7.0.6 the whole
+   of `parseNonShell` sits behind `if (!isWin) return parsed;`
+   (`lib/parse.js`), and 7.1.2's quote stripping and `isBatchFile` detection
+   are inside that same gate. Both Dockerfiles are Linux. That is the
+   `@hono/node-server` row's own correction met from the other side — *« only
+   the argument about the PACKAGE transfers »* — with the transferable half
+   unavailable, so **none of tonight's reasoning carries to the next
+   cross-spawn finding**.
+3. **`connectStdio` has no caller**, and it is the only function in this half
+   that would reach cross-spawn's `spawn`. Its own header says why it exists
+   (*« pour le jour où l'Indexeur tournera séparément (Phase 6) »*), so it is a
+   missing feature rather than residue — the `forgetCursor` precedent — and
+   deleting it would reopen an architecture decision. What is worth carrying is
+   that **the day somebody wires it, the command it spawns becomes the
+   question**, and `VulnPipe/src` is outside `dead-exports.test.ts`'s corpus,
+   so nothing here would have told me.
+4. **The floor is the highest of THREE boundaries, and it is not the one the
+   first advisory shows you.** GHSA-ghv9-86vm-4v8m (`<7.1.0`) and
+   GHSA-m6qr-m48x-3xhh (`<7.1.0`) are both closed by **7.1.0**;
+   GHSA-w3gc-668g-rf8f (`<7.1.1`) is not. The 12-04 note named the first two —
+   the two `npm audit` showed that night — so a night floored at 7.1.0 would
+   have been vulnerable **with its floor holding perfectly**, which is this
+   list's documented limitation arriving inside one refresh instead of across
+   three weeks. Read the whole `via` array, not the headline.
+5. **All three fixes were published before any of them was visible here**, so
+   the limitation did NOT bite: `npm view cross-spawn time` gives 7.1.0 at
+   `2026-11-28T18:48Z`, 7.1.1 at `23:09Z`, 7.1.2 at `2026-11-29T03:57Z` — and
+   the 11-29 night, which ran after all three, still reported `npm audit` 0/0,
+   so the GHSA entries reached npm's database somewhere between 11-29 and
+   12-04. A fix existing upstream is not the same event as an advisory becoming
+   visible, and it is the second one a Sunday can see.
+6. **The latency is not only that nobody looks.** 12-04 DID look, recorded it
+   correctly, and left it — because the method a refresh needs is written down
+   as a Sunday's. So a critical in a production tree was visible to the routine
+   for **two nights** before the night that owns the method could close it.
+   That is a sharper argument for § 7's open scheduled-job decision than *« a
+   Sunday happened to look »*: even the week where something looks costs days.
+7. **The `libc` trap, fourth measurement, same answer.** `npm update
+   cross-spawn --package-lock-only` under **npm 10.9.9** produced the three
+   lines it should **and deleted all ten `libc` blocks** off the `@rolldown`
+   and `lightningcss` optional binaries — 33 deletions for 3 insertions.
+   Restored by hand; the committed diff is three lines, and `npm ci` reproduces
+   it byte-for-byte with `npm audit` at 0.
+
+**Do not redo.**
+
+- **Do not reuse « 0 loads on the five entry points » as the reachability
+  argument for `cross-spawn`.** It loads. Learning 1, and the floor row's
+  comment says so where somebody will be standing.
+- **Do not floor cross-spawn at 7.1.0.** Learning 4: two of the three
+  advisories are closed there and the CVSS 8.1 one is not.
+- **Do not take `npm update cross-spawn --package-lock-only`'s diff as
+  written.** Learning 7; it is the fourth npm 10 patch release measured doing
+  this.
+- **Do not delete `connectStdio`.** Learning 3: a planned phase, not residue,
+  and `NIGHTLY.md` forbids a night reopening an architecture decision.
+- **Do not add an `npm audit` step to `ci.yml` or to the suite.** § 7 holds the
+  reasoning across nine data points now: it goes red for something the diff did
+  not do, and `automerge.yml` merges on a green check. The open decision is a
+  scheduled job that opens an issue; it is a human's.
+
+**Found and NOT fixed, with why.**
+
+- **`connectStdio` with no caller** — learning 3. A lead, not a defect.
+- **The console's PostgreSQL suite variant was not re-run tonight.** No file
+  under `dashboard/` changed, so the 2182 CLAUDE.md states is last night's
+  measurement and CI re-runs it on this PR. Said plainly rather than implied.
+- **Standing leads, re-checked tonight and unchanged**: the relay's missing
+  deadline (§ 7, measured 11-04 — a GET whose answer never comes is still open
+  after 400 s on all four shapes; **still the sharpest non-J0 item**);
+  `http_status` left `null` on the Lookup tab's size refusal; the wrong-SHAPE
+  model fallback reported as `fallback_api_unavailable`; the ATT&CK tagging
+  cost over an uncapped `raw_log`; the arbiter's own answer spread in
+  unvalidated; `secretMatches`'s comment claiming a digest it does not compute;
+  `connectionString(false)` with no caller; `finding_id` travelling unfenced;
+  the two n8n-era root directories (`schemas/`, `slack/`); both services still
+  `listen(PORT)` with no host; `.soc-warn-note` as a `<span>` on one Settings
+  field; `var(--accent)` as text failing WCAG 1.4.3 on three themes; the French
+  comments under `server/engine/`; `VulnPipe/src`'s 180 flagged literals; the
+  two timestamps `routes/rules.ts` composes and the INSERT discards; the two
+  `COPY` buttons wanting `aria-labelledby`; Settings → Assistant's two `SAVE`
+  buttons.
+
+**State of the week** (11-30 → 12-06, seven nights, six PRs merged):
+
+Read off `git log`, not from memory:
+
+| Night | Subject | Landed |
+|---|---|---|
+| 11-30 | Eleven pipeline settings on one screen, and the engine read none of them | #118 |
+| 12-01 | A model's answer, cast to the enum it was asked for, in the clear | #119 |
+| 12-02 | The Lookup tab's failure path had no coverage, and said "fetch failed" | #120 |
+| 12-03 | One rule asked in two places, and the IPv6 half of each was wrong | #121 |
+| 12-04 | Every sweep reads TypeScript, and the one sheet in `<head>` read by nothing | #122 |
+| 12-05 | Four buttons named "Set it", on the screen that says what is missing | #123 |
+| 12-06 | This one | — |
+
+**What moved.** The week's shape is **a declaration that was right about what
+it named, and silent about everything beside it**: eleven pipeline settings
+duplicating variables the engine reads (and the engine reading none of the
+duplicates), a model's `reason` cast to an enum nobody validated, a failure
+path whose only sentence was `fetch failed`, one question answered by two
+tables that disagreed about IPv6, three sweeps that all read TypeScript and
+none a stylesheet, a repeated-control rule scoped to the four screens that
+existed when it was written — and tonight a reachability instrument that
+answers one axis of a two-axis question. Seven for seven, and the common
+denominator is not carelessness: every one of those rules was **correct**, and
+the cost was in what it did not claim.
+
+**What is stuck.** The relay's missing deadline, measured on 11-04 and standing
+since — a GET whose answer never arrives holds both sockets for ever, on all
+four shapes, because Node's `requestTimeout` and `headersTimeout` govern
+receiving a request and not waiting for an answer. **Four Sundays running it
+has been re-checked and not taken**, and it is still the oldest measured defect
+in § 7 with no decision attached to it. Beside it, the scheduled-`npm audit`
+decision is now nine data points old and tonight gave it its sharpest
+argument: even a night that FINDS a critical cannot close it if the method
+belongs to another day.
+
+**What I recommend for next week**, in order: (1) **the relay deadline** — a
+Wednesday or a Thursday, the fix is `fetchWithDeadline`'s rule applied to the
+one path that bypasses it, with the four measured shapes as the tests, and it
+has now waited long enough that it should preempt whatever else a Thursday
+fancies; (2) `finding_id` travelling unfenced, a Tuesday and the only open
+fence in the product; (3) `http_status` left `null` on the Lookup tab's size
+refusal, which is a small Thursday with a clear shape (restructure
+`callProvider` so the `catch` can see the response); (4) the two items that
+**need a human and cannot be cleared by working harder** — the scheduled
+`npm audit`, and `var(--accent)` as text failing WCAG 1.4.3 on three themes.
+
+**Verified** (Node 22.23.5, npm 10.9.9, TypeScript 5.9.3; every command run and
+its output read):
+
+| Command | Result |
+|---|---|
+| `npm ci` (both halves) | console **0 vulnerabilities**; VulnPipe **1 critical** (`cross-spawn` 7.0.6) |
+| baseline typecheck / test / build (console) | **0 errors**, **2149 passed \| 1 skipped** (144 files), clean |
+| baseline typecheck / test (VulnPipe) | **0 errors**, **500 passed** (24 files) |
+| the new floor row against the unmodified lockfile | **1 failed \| 53 passed** — *« node_modules/cross-spawn is 7.0.6, inside a published advisory »* |
+| reachability probe, nine entry points in one run, exit code printed beside every count | `client/stdio.js` **6 CJS + 1 ESM**; `src/nodes/shared/mcp-client.ts` **6 + 1**; `server/mcp.js`, `server/stdio.js`, `client/index.js`, `inMemory.js`, `src/mcp-server/server.ts` **0**; controls `server/streamableHttp.js`, `client/sse.js` **0**. `rc=0` on all nine, so no zero is an import that failed |
+| `lib/parse.js` read on both versions | `if (!isWin) return parsed;` gates the whole of `parseNonShell` in 7.0.6 **and** in 7.1.2 |
+| `npm update cross-spawn --package-lock-only` (npm 10.9.9) | 7.0.6 → 7.1.2 **and ten `libc` blocks deleted** — 3 insertions, 33 deletions. Reverted; the version lines applied by hand instead |
+| `npm ci` (VulnPipe, after) | installs **7.1.2**, lockfile unchanged by the install, **0 vulnerabilities** |
+| `npm audit` (both halves, after) | **found 0 vulnerabilities** each |
+| `npm run typecheck` / `npm test` (VulnPipe, after) | **0 errors**, **502 passed** (**+2**), 10.4 s |
+| `npm run typecheck` / `npm test` / `npm run build` (console, untouched) | **0 errors**, **2149 passed \| 1 skipped**, clean — `index-B6VBWoIc.js` 447.27 kB and `index-D4ar0pPm.css` 57.91 kB, the baseline's hashes |
+| `MENATER_TEST_PG` variant (console) | **not run** — no console file changed; CI runs it on this PR |
+| Mutation pass, 2 mutations | **2 killed.** Control green FIRST and LAST (54/54), every mutation seen to change its file |
+
+| Mutation | Result |
+|---|---|
+| CONTROL (unmutated), first AND last | GREEN both times (54/54) |
+| M1 — the lockfile back at 7.0.6 | RED — 1 (*« inside a published advisory »*) |
+| M2 — the `cross-spawn` entry removed from the lockfile | RED — 2 (*« no longer in this lockfile — remove its floor »*, plus the floor claim) |
+
+---
+
 ## 2026-12-05 — Saturday · Interface, clarity, accessibility
 
 **Subject**: **a sweep whose scope is the list of screens that existed when it

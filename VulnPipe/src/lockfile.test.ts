@@ -180,6 +180,38 @@ const ADVISORY_FLOORS = [
   {
     half: 'VulnPipe',
     root: '../',
+    path: 'node_modules/cross-spawn',
+    // GHSA-w3gc-668g-rf8f, `>=7.0.0 <7.1.1`, CVSS 8.1: command injection on
+    // Windows when the command is not a plain program name or path. With
+    // GHSA-ghv9-86vm-4v8m (`>=7.0.0 <7.1.0`, batch files) and
+    // GHSA-m6qr-m48x-3xhh (`>=7.0.4 <7.1.0`, a backslash before a double
+    // quote) — three at once, so the floor is the HIGHEST boundary and not the
+    // one of whichever advisory was read first. This half's PRODUCTION tree,
+    // through @modelcontextprotocol/sdk -> cross-spawn at `^7.0.5`, so a
+    // lockfile refresh closes it and no manifest changes.
+    //
+    // THE ROW TO READ BEFORE REUSING THIS LIST'S REACHABILITY ARGUMENT. Every
+    // other entry here is not reachable because the package never LOADS. This
+    // one loads: measured with the same instrument and in the same run, 6 CJS
+    // loads plus 1 ESM resolution on `client/stdio.js` AND the same 6 + 1 on
+    // `src/nodes/shared/mcp-client.ts`, the module every detection node
+    // imports — against 0 on the other four entry points this half imports and
+    // 0 on both controls. A load count is what makes the other rows' zero
+    // worth reading, and here it is non-zero, so it settles nothing by itself.
+    //
+    // What settles it is per-advisory, and it was read out of the vulnerable
+    // version's own source rather than reasoned: in 7.0.6 the whole of
+    // `parseNonShell` sits behind `if (!isWin) return parsed;`
+    // (`lib/parse.js`), and 7.1.2's quote stripping and batch-file detection
+    // are inside that same gate. Both Dockerfiles are Linux, so the path does
+    // not run — and `connectStdio`, the only function in this package that
+    // would reach cross-spawn's `spawn` at all, has no caller. Neither half of
+    // that argument transfers to the next cross-spawn advisory.
+    floor: '7.1.1',
+  },
+  {
+    half: 'VulnPipe',
+    root: '../',
     path: 'node_modules/source-map-js',
     // GHSA-68fv-2mgg-jv7q, `>=1.0.0 <1.2.2`, high: event-loop denial of
     // service through indexed source-map section offsets. Arrives through
