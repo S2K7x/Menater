@@ -54,7 +54,7 @@ import { api, ApiError, AuthRequiredError } from './lib/api.ts';
 import { DEFAULT_TAB, parseRoute, routeHash, type Tab } from './lib/route.ts';
 import { consoleDictionary } from './i18n/console.ts';
 import { getCurrentLocale, useI18n } from './i18n/context.tsx';
-import type { ConsoleSnapshot } from './lib/types.ts';
+import type { ConsoleSnapshot, DeclaredCode } from './lib/types.ts';
 
 // Chargés à la demande : l'analyse de code pèse plus lourd que tout le reste
 // de la console réuni.
@@ -240,6 +240,14 @@ export function App() {
    * keep the field it was rendered with. The counter re-keys it.
    */
   const [codePrefill, setCodePrefill] = useState<{ target: string; n: number } | null>(null);
+  /**
+   * J0.9 — the service inventory, for the Code tab's launcher.
+   *
+   * `null` until the tab has been opened: the Guide and the Code tab are
+   * deferred because most operators never open them, and a read on every
+   * console load would spend a request on a screen nobody asked for.
+   */
+  const [declaredCode, setDeclaredCode] = useState<DeclaredCode | null>(null);
   const [snapshot, setSnapshot] = useState<ConsoleSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -418,6 +426,65 @@ export function App() {
   // See `codeMounted` above: the tab being open is what mounts it.
   useEffect(() => {
     if (tab === 'code') setCodeMounted(true);
+  }, [tab]);
+
+  /**
+   * J0.9 — the code this team declared, read when the Code tab is opened.
+   *
+   * ==========================================================================
+   * WHY HERE AND NOT IN THE SECTION
+   *
+   * `QueueLink` states the rule this follows: the Code tab takes what the
+   * console already holds as a PROP, because it has to keep running a scan on
+   * an install whose database is unreachable — so it is rendered beside the
+   * snapshot's error screen rather than inside it, and it reads nothing of the
+   * console's own for itself.
+   *
+   * Keyed on the TAB and not on `codeMounted`, so the list is re-read whenever
+   * somebody comes back to it: the inventory is edited in Settings, two tabs
+   * away, and a pick list offering a repository that was deleted a minute ago
+   * is a screen lying quietly. One `GET /api/settings` per visit — measured at
+   * 1,106 B on a three-entry table, below `respond.ts`'s 4 kB gzip floor, so
+   * that is what travels.
+   *
+   * A refused read is kept AS a refusal rather than collapsed into an empty
+   * table: `catalogue-unread.test.ts`'s rule, and this effect is inside the
+   * corpus that sweep walks.
+   * ==========================================================================
+   */
+  useEffect(() => {
+    if (tab !== 'code') return;
+    let live = true;
+    api
+      .settings()
+      .then((payload) => {
+        if (live) setDeclaredCode({ entries: payload.settings.inventory.entries, error: null });
+      })
+      .catch((readError: unknown) => {
+        if (!live) return;
+        if (readError instanceof AuthRequiredError) {
+          // The same answer `load()` gives, and here it is the ONLY thing that
+          // can give it: the snapshot's clock is deliberately suspended on this
+          // tab, so a session that expired while somebody reads a report would
+          // otherwise surface as "Authentication required." printed beside the
+          // target field, on a console that is refusing every other request.
+          setAuthed(false);
+          return;
+        }
+        setDeclaredCode({
+          entries: [],
+          // Catalogue read at the moment of the failure, like `load()`: a
+          // reason is a non-empty string either way, so the three states stay
+          // distinct — a list, a table nobody filled in, and a read that did
+          // not answer.
+          error: readError instanceof ApiError
+            ? readError.message
+            : consoleDictionary(getCurrentLocale()).errors.load,
+        });
+      });
+    return () => {
+      live = false;
+    };
   }, [tab]);
 
   /**
@@ -674,7 +741,7 @@ export function App() {
           />
           <SectionBoundary>
             <Suspense fallback={<p className="soc-empty">{c.common.loading}</p>}>
-              <VulnPipeSection prefill={codePrefill} queue={queue} />
+              <VulnPipeSection prefill={codePrefill} queue={queue} declared={declaredCode} />
             </Suspense>
           </SectionBoundary>
         </main>

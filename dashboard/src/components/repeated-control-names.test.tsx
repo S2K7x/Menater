@@ -67,6 +67,11 @@
  * It carries what it EXAMINED, because an absence needs a scope: a sweep that
  * walked no list at all would pass over everything.
  *
+ * J0.9 wrote the fourth list — the code an operator declared, offered under the
+ * Code tab's target field — and this is where it joined, rather than in a new
+ * file. That is the whole point of the paragraph above: the sweep had a scope
+ * and not a list, so the only thing a new screen owes it is a mount.
+ *
  * ============================================================================
  * THE INSTRUMENT
  *
@@ -88,6 +93,7 @@ import { render } from '../vulnpipe/test-utils.tsx';
 import { SetupChecklist } from './SettingsSetup.tsx';
 import { NoticeList, type Notice } from './Notices.tsx';
 import { IntelPanel } from './IntelPanel.tsx';
+import { ScanLauncher } from '../vulnpipe/components/ScanLauncher.tsx';
 import type { IntelProvider } from '../lib/types.ts';
 
 afterEach(() => {
@@ -279,6 +285,22 @@ describe('every list this console renders', () => {
     await waitFor(() => expect(screen.getByText('AbuseIPDB')).toBeTruthy());
     await act(async () => {});
     mounts.push({ screen: 'Lookup — source catalogue', root: intel.container });
+    mounts.push({
+      screen: 'Code — the code this team declared (J0.9)',
+      root: render(
+        <ScanLauncher
+          onLaunch={() => {}}
+          declared={{
+            entries: [
+              { service: 'Billing API', identifiers: ['web-01'], repository: '/srv/src/billing-api' },
+              { service: 'Orders API', identifiers: ['web-02'], repository: '/srv/src/orders-api' },
+              { service: 'Checkout', identifiers: ['edge-01'], repository: '/srv/src/checkout' },
+            ],
+            error: null,
+          }}
+        />,
+      ).container,
+    });
 
     // A row is what a list repeats: a list item, a table row, or a notice
     // banner. The CONTAINER is the row's parent, so two controls in two
@@ -316,9 +338,14 @@ describe('every list this console renders', () => {
 
     // An absence needs a scope: say what was walked, or this passes over
     // nothing at all.
+    // The MEASURED counts, not a loose floor: the three mounts this file was
+    // written with already walk 4 lists and 14 rows, so a floor of 4 is also
+    // satisfied by a fourth mount that was deleted — measured, as the mutation
+    // that drops J0.9's list and left this green. `>=` still absorbs a screen
+    // that GAINS a row; a screen that loses one is when somebody should look.
     expect(listsExamined, 'no list was examined — the sweep found nothing to walk')
-      .toBeGreaterThanOrEqual(3);
-    expect(rowsExamined).toBeGreaterThanOrEqual(10);
+      .toBeGreaterThanOrEqual(5);
+    expect(rowsExamined).toBeGreaterThanOrEqual(17);
     expect(offenders.join('\n')).toBe('');
   });
 });

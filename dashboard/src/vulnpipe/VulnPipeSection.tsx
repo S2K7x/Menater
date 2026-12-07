@@ -58,7 +58,7 @@ import { Announce } from '../components/Guidance.tsx';
 import { stepTranslations, STEP_ORDER, type StepName } from './lib/step_translations.ts';
 import { promotedIndex, promotedLink, type PromotedLink } from '../lib/promoted.ts';
 import { codeIncidents, type CodeIncidentsLink } from '../lib/systems.ts';
-import type { AlertCase } from '../lib/types.ts';
+import type { AlertCase, DeclaredCode } from '../lib/types.ts';
 
 /**
  * Rail des étapes de la pipeline.
@@ -129,9 +129,17 @@ export interface QueueLink {
 export function VulnPipeSection({
   prefill = null,
   queue = null,
+  declared = null,
 }: {
   prefill?: ScanPrefill | null;
   queue?: QueueLink | null;
+  /**
+   * J0.9 — the service inventory, for the launcher below. `App.tsx` reads it;
+   * this section only passes it on, which is what keeps the Code tab a
+   * component over props rather than a second reader of the console's
+   * settings.
+   */
+  declared?: DeclaredCode | null;
 }) {
   const { state, estimate, confirm, cancelEstimate, reset } = useScan();
   const { t, c } = useI18n();
@@ -241,6 +249,7 @@ export function VulnPipeSection({
             // example is shown.
             defaultKind={prefill && /^https?:\/\//i.test(prefill.target) ? 'github' : preferences.defaultKind}
             defaultMode={preferences.defaultMode}
+            declared={declared}
           />
           {/* The answer to « Estimate, then analyze ». The slot is rendered at
               `idle` too, so it is already in the document when the press puts a

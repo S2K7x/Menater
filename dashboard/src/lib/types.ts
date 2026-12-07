@@ -258,6 +258,44 @@ export interface InventoryEntry {
 }
 
 /**
+ * J0.9 — that table as the Code tab's launcher receives it.
+ *
+ * ============================================================================
+ * THREE STATES, AND THE THIRD IS THE ONE THAT COSTS
+ *
+ * `entries` non-empty is the list of code somebody may pick. `entries` empty
+ * is a team that has not filled the inventory in, and the honest answer there
+ * is to render NOTHING — the free-text field is the normal path, and a block
+ * announcing "you have declared no code" on every install that never uses the
+ * table is the noise `CLARITY.md` refuses.
+ *
+ * `error` is the state those two cannot be collapsed into: a read that did not
+ * answer is not an empty table. This console has already paid for that
+ * confusion on five of its own screens (`catalogue-unread.test.ts`), and that
+ * sweep's corpus is `src/components/` plus `App.tsx`, so it cannot see the
+ * launcher. The rule holds anyway, which is why the reason travels.
+ *
+ * ============================================================================
+ * WHY IT IS DECLARED HERE AND NOT BESIDE THE LAUNCHER
+ *
+ * `App.tsx` reads it and the launcher renders it, and the launcher lives in the
+ * chunk `React.lazy` defers. A type-only import is erased — measured: with
+ * `import type … from './vulnpipe/VulnPipeSection.tsx'` the built
+ * `VulnPipeSection` chunk stays separate and the render-blocking stylesheet
+ * keeps its hash — but `css-reachability.test.ts` reads imports as TEXT and
+ * cannot tell one from a real edge, so it reports the whole analysis half as
+ * eager. Weakening that ruler to share one interface is the worse trade; the
+ * shape sits in the module that already holds `InventoryEntry` instead.
+ * ============================================================================
+ */
+export interface DeclaredCode {
+  /** The service inventory as the operator typed it. Never re-spelled. */
+  entries: InventoryEntry[];
+  /** The server's own sentence when the table could not be read. */
+  error: string | null;
+}
+
+/**
  * What answered "which code is this case about", and what made it answer.
  *
  * TWO ORIGINS, ONE SHAPE. The inventory matches an observable against a table
