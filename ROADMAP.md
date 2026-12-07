@@ -77,8 +77,57 @@ application. Until it is done, the merge is visual.
 | ~~**J0.8**~~ ✅ | ~~**The operator's table names the code a flaw came out of**~~ — `declaredService` in `server/inventory.ts` reads the inventory by its OTHER column, so a case opened by promoting a scan finding carries the service name the operator declared for that repository. `repositoryOf` in `snapshot.ts` is the funnel that asks it. `matched_on` stays `scan_target`, so no trust boundary moves | Measured before it was written: the console named the service on a detection about the machine and `null` on the flaw out of that very code, and `search_alerts` by service name answered **1 of 2**. `scanRepository` had concluded the inventory *« is keyed on machines »* — true of its index, false of its data |
 | ~~**J0.6**~~ ✅ | ~~**The code half reaches the model**~~ — `repository` and `code_lead` travel on every assistant and MCP reply that carries an alert row, with the scan-derived half FENCED: `CaseRepository` has one shape and two origins, and only one of them is the operator's own table. `codeOf` + `INVENTORY_MATCHES` in `server/assistant/tools.ts`; `search_alerts` searches the service name too | Measured before it was written: across all fourteen tools, the number of replies naming the repository was **0**. The panel docked beside the incident card could not say what the card says |
 
+| ~~**J0.9**~~ ✅ | ~~**The launcher offers the code the operator declared**~~ — the Code tab's target field is no longer the only way to name a repository: the service inventory is listed under it, folded, and one press fills the box. `DeclaredCode` in `src/lib/types.ts`, read by `App.tsx` when the tab is opened and rendered by `ScanLauncher`. It fills a field and starts nothing, like J0.3's jump | Measured before it was written: three declared repositories, `GET /api/settings` serving them since J0.3, and the rendered Code tab named **0 of the 3** with `api.settings()` called **0 times**. The only path from the table to that box went THROUGH AN ALERT, so a team that filled the inventory in and had no alert yet about the machine could not reach their own code from the screen that scans code |
+
 > **Order:** J0.3 before J0.1 and J0.2. Guessing the repository from an IP
 > address would be exactly the kind of invented default that § 8 forbids.
+
+### J0.9 ✅ — the table answers a third question, on the screen that asks it by hand
+
+**What it is.** The Code tab's launcher lists the repositories the operator
+declared in the service inventory, under the field they fill. One press puts the
+repository in the box; nothing is estimated and nothing is scanned, which is
+J0.3's rule and this screen's. `DeclaredCode` in `src/lib/types.ts`, read by
+`App.tsx` when the Code tab is opened, rendered by
+`src/vulnpipe/components/ScanLauncher.tsx`.
+
+**Why it was missing, and it is not that nobody thought of it.** J0.3 built the
+table and `publicView()` has served it since, under a comment stating this
+feature's own premise — *« a folder path and a repository URL are what an
+operator types into the launcher by hand »*. The table answers *which
+repository runs on this machine* (J0.3) and *what does the operator call this
+code* (J0.8); this is the third reading, *what code has this team declared*,
+and it needs no observable and no alert at all. Measured before a line was
+written, with a three-entry table the server's own `normalizeInventory`
+accepts: the rendered Code tab named **0 of the 3**, and `api.settings()` was
+called **0 times**. `analyse` in `App.tsx` is the single writer of
+`codePrefill` and an incident card is its only caller, so the inventory reached
+that box only through an alert.
+
+**Five decisions, and three of them are refusals.**
+
+| Decision | Why the other answer was worse |
+|---|---|
+| **`App.tsx` reads it, the section receives it** | `QueueLink` states the rule: the Code tab takes what the console already holds as a PROP, because it is rendered BESIDE the snapshot's error screen so that a console which cannot reach its database still runs a scan. A second reader of the console's settings inside the analysis half would tie the two together again. The read is keyed on the TAB, not on first mount: the inventory is edited in Settings, two tabs away, and a pick list offering a repository deleted a minute ago is a screen lying quietly. One `GET /api/settings` per visit, **1,106 B** on a three-entry table — below `respond.ts`'s 4 kB gzip floor, so that is what travels |
+| **The repository travels character for character** | `classifyTarget` tests the disk first and resolves a relative path against the service's own working directory, so a target that arrives trimmed, re-cased or shortened reaches *a different directory that exists*, with no error — the defect `ScanState.launchedTarget` exists for. Nothing trims or cases it, and the sheet undoes the capitals it would otherwise inherit: measured in Chromium, `/SRV/src/Billing-API` in and `/SRV/src/Billing-API` on screen |
+| **Folded, and the summary carries the count** | `normalizeInventory` accepts 200 entries, and that list measures **4,893 px at 1280 px and 19,483 px at 375** — the launcher goes from 740 px to 5,492, so the submit button the page exists for is buried. Closed it costs **44 px / 64 px** at three entries or two hundred. A threshold on `defaultOpen` is the wrong instrument twice over: a number that is right at 1280 px is a wall at 375, and `Fold` freezes that prop at mount while this list arrives asynchronously |
+| **The form tab moves only where the VALUE decides it** | An `http(s)` address is unambiguously the github form — the same test `App.tsx` applies to a card's prefill. A path is a file or a folder and nothing in the string says which, so the tab is left alone unless it would otherwise describe the value as something it is not (the `github` tab under a path, and nothing else). Guessing `directory` for somebody who chose "a single file" is § 8's invented default on the screen that decides which code gets read |
+| **A read that did not answer is SAID, and an empty table says nothing** | Three states, and the middle one is the trap: *an empty catalogue and a read that did not answer are two different facts*. `catalogue-unread.test.ts` is that sweep and its corpus is `src/components/` plus `App.tsx`, so it cannot see the launcher — the rule holds anyway, and the reason travels. An empty table renders NOTHING: measured, the launcher's HTML is **byte-identical** before and after this change at 1280 / 375 / 320 px on an install that never filled the table in |
+
+**What it does NOT do, and is honest to say so:**
+
+- **It does not change what the PREFILL receives.** § 7's *« a scan target
+  nobody authenticated »* is untouched: a promoted finding's target still
+  travels as the bag spelled it, and this list is a second, trusted door beside
+  it rather than a fix for that one.
+- **It does not search.** Two hundred entries behind one click is a fold doing
+  its job; two hundred entries somebody has to read is a list wanting a filter,
+  which is a feature and not a slice.
+- **It does not remember which one you picked.** `preferences.lastTarget`
+  already reproposes the last target when that preference is on, and a second
+  memory of the same fact is two spellings of one number.
+- **Nothing starts.** The press fills a field. J0.3's rule, and this screen
+  keeps it.
 
 ### J0.8 ✅ — the one case whose origin IS a piece of code, and the only one nobody named
 
@@ -2775,6 +2824,39 @@ holds the door on irreversible actions.
 ---
 
 ## 7. Known technical debt
+
+### `css-reachability.test.ts` reads an erased import as a render-blocking edge — found 2026-12-07
+
+Found by running into it: J0.9 wanted to name one interface in both halves, and
+the natural home for a launcher prop is beside the launcher. `App.tsx` reaches
+that module only through `React.lazy`, so the shape would travel as
+`import type { DeclaredCode } from './vulnpipe/VulnPipeSection.tsx'` — which
+TypeScript erases entirely (`erasableSyntaxOnly` is on), and which
+`stylesheet-boundary.test.ts` explicitly tolerates: its eager-import sweep
+filters that one specifier out by name.
+
+`css-reachability.test.ts` builds the eager graph from `main.tsx` with a regex
+over import TEXT, `(?:import|export)\s[^;]*?from\s+'([^']+)'`, which matches
+`import type` like any other. So with that line present it reports the whole
+analysis half as eager — `rendererInfo.filter(deferred).length` falls from 20
+to 6 — and the file goes red.
+
+**Measured, and the over-report is real rather than a precaution.** With the
+type import in place the built chunks are unchanged: `VulnPipeSection` stays a
+separate chunk and the render-blocking `index-*.css` keeps its hash
+(`index-D4ar0pPm.css`, 57.91 kB). So the ruler fails SAFE — it refuses
+something harmless — but it is a false red, and this console's own rule is that
+*a false red costs more than no red at all*.
+
+It was not fixed tonight for one reason: a night's subject is not somebody
+else's instrument, and the alternative cost one line (the shape sits in
+`src/lib/types.ts`, the module that already holds `InventoryEntry`, which both
+halves import). Closing it is a regex that skips `import type` and `import {
+type X }`, plus a claim that a REAL eager import is still caught — the existing
+floors (`eager.modules.size > 25`, the `lazyEntryPoints` equality) are most of
+that already. Until then the constraint stands and is worth knowing: **a type
+cannot be shared with a deferred module from console code**, and the two sweeps
+disagree about whether that is allowed.
 
 ### ~~Every sweep this project owns reads TypeScript, and the render-blocking stylesheet is where a byte costs most~~ — closed 2026-12-04
 

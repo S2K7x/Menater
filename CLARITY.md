@@ -130,6 +130,34 @@ side something falls on, it reports.
 4. **Abnormal opens itself.** Zero sources reachable, an unreachable engine, a
    configured tunnel: the fold opens. See §6.
 
+### A third case the two lists do not cover — a list of CONTROLS
+
+A list of controls EXPLAINS nothing and REPORTS nothing: it is a way of doing
+something. It folds when its length is a configured ceiling rather than a
+property of the screen, and then the summary's count is the whole of what keeps
+it discoverable.
+
+J0.9 is the measured case. The Code tab's launcher offers the repositories the
+operator declared in the service inventory, and `normalizeInventory` accepts
+**200 entries**: measured on the real console, that list is **4,893 px at
+1280 px and 19,483 px at 375**, taking the launcher from 740 px to 5,492 — so
+the submit button the whole page exists for is buried on an install that filled
+its table in. Closed, the block costs **44 px at 1280 and 64 px at 375**,
+whether the table holds three entries or two hundred.
+
+Two things that fall out of it, and both are rules:
+
+- **A threshold on `defaultOpen` is the wrong instrument.** A count that is
+  comfortable at 1280 px is a wall at 375, so the number would be right at one
+  width and wrong at another — and `Fold` freezes `defaultOpen` at mount, so a
+  list that arrives asynchronously would have its threshold read against an
+  empty table. One code path and a summary that counts beats both.
+- **A control behind a closed `<details>` is absent from the accessibility
+  tree** (§ 7's `innerText` note, measured again here: 0 buttons in the AX tree
+  closed, 3 open). That is right for a disclosure and it is exactly why the
+  REFUSAL beside it — *the inventory could not be read* — is never inside the
+  fold. A failure never folds, and here it also could not be heard.
+
 ### An explanation must survive out of context
 
 It is read alone, by someone who clicked a small disc, without the sentence that
@@ -344,7 +372,17 @@ survival where the control reads `39`. Its own guard looked for the word
 `Tests` and found it. **Compare the total against the control**, and treat a
 difference as a broken mutation rather than a finding.
 
-Two rules, and the second is the general one. **A mutation has to be the
+**And a FLOOR chosen loose cannot see your own addition going away.** J0.9
+added a fourth mount to `repeated-control-names.test.tsx`'s console-wide sweep
+and raised its floors from « 3 lists, 10 rows » to 4 and 13 — and the mutation
+that deletes that mount came back GREEN, because the three mounts the file was
+written with already walk **4 lists and 14 rows**. A floor below the
+pre-existing count is satisfied by a corpus your work is no longer in. Measure
+the counts with and without your own addition, and put the measured numbers in
+(5 and 17 here); `>=` still absorbs a screen that GAINS a row, and a screen
+that loses one is exactly when somebody should look.
+
+Three rules, and the last is the general one. **A mutation has to be the
 alternative implementation, not the fix plus a defect** — otherwise it measures
 a screen nobody would ship. And **a surviving mutation is a claim about your
 test that is itself worth checking**: the first reading here would have sent a

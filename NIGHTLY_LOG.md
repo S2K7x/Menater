@@ -4,6 +4,219 @@
 written in this repository is English. The French entries below are kept as
 they were — they are memory about live code, and rewriting them would lose it.*
 
+## 2026-12-07 — Monday · Feature
+
+**Subject**: **J0.9 — the service inventory answers a third question, on the
+screen that asks it by hand.** J0.3 built the table that maps a machine to the
+code running on it, and `publicView()` has served it to the browser since,
+under a comment that states this night's premise — *« a folder path and a
+repository URL are what an operator types into the launcher by hand »*. The
+Code tab's launcher went on asking for one in a free-text box.
+
+**Result**: PR opened on `claude/sleepy-volta-v1x1od`. Four components
+(`App.tsx`, `VulnPipeSection.tsx`, `ScanLauncher.tsx`, plus `styles.css`), one
+shared shape (`DeclaredCode` in `src/lib/types.ts`), four catalogue keys, a new
+test file (`src/vulnpipe/components/declared-code.test.tsx`, **24 claims**) and
+a fourth mount on `repeated-control-names.test.tsx`'s console-wide sweep, plus
+`CLAUDE.md` (one traps row, the tab table, the merge section, both suite
+counts), `ROADMAP.md` (J0 table row, a J0.9 section, one § 7 entry opened) and
+`CLARITY.md` (§ 3 gains a third case, § 7 a floor lesson). Console **2149 →
+2173** (1 skipped), **2182 → 2206** against a real PostgreSQL 16.15. VulnPipe
+untouched; its suite was run anyway (502 passed).
+
+**Note on the branch name.** `NIGHTLY.md` § 5 asks for
+`claude/nightly-YYYY-MM-DD-subject`; this session was handed
+`claude/sleepy-volta-v1x1od` with an instruction not to push anywhere else, as
+every session since 09-12 was. The `claude/` prefix — the part NIGHTLY.md calls
+mandatory — holds either way. **Eighty-ninth entry saying so**; it is a line in
+the routine's configuration, not a thing a night can fix.
+
+**Why this subject.** The calendar rule did not preempt: the baseline at
+`a4b497b` (= `origin/main`), after `npm ci`, was typecheck **0 errors**,
+console **2149 passed | 1 skipped**, VulnPipe **500 → 502 passed**, a clean
+build and **no PR open**. Monday is a feature and J0 outranks everything, and
+J0 is the one section where every item is ✅ except J0.4, whose remaining half
+*« does not read a scan report »* is explicitly a store, a retention policy and
+a fourth copy of code excerpts — a subject, not a slice. So the question was
+what else in J0's family has never been done, and the answer was legible as a
+grep: the inventory is read by `resolveRepository` (by identifier, J0.3) and by
+`declaredService` (by repository, J0.8), and nothing asked it *what code has
+this team declared* — the one reading that needs no observable and no alert.
+
+**What I learned that is written nowhere else.**
+
+1. **The measurement, and the shape of the hole.** Three entries the server's
+   own `normalizeInventory` accepts, `GET /api/settings` serving them: the
+   rendered Code tab named **0 of the 3** and `api.settings()` was called **0
+   times**. `analyse` in `App.tsx` is the SINGLE writer of `codePrefill` and an
+   incident card is its only caller, so the table reached the launcher only
+   through an alert — an install that filled the inventory in, as J0.3 asks,
+   and had no alert yet about the machine could not reach its own declared code
+   from the screen that scans code.
+2. **`css-reachability.test.ts` reads an erased import as a render-blocking
+   edge, and `stylesheet-boundary.test.ts` disagrees with it.** The natural home
+   for a launcher prop is beside the launcher, which lives in the chunk
+   `React.lazy` defers, so the shape would travel as `import type … from
+   './vulnpipe/VulnPipeSection.tsx'`. That file's eager-graph regex matches
+   `import type` like any other import, so the deferred-renderer count falls
+   from 20 to 6 and it goes RED — while `stylesheet-boundary.test.ts`'s own
+   eager sweep filters that exact specifier out by name. **Measured rather than
+   reasoned: the type import changes no built output** — the `VulnPipeSection`
+   chunk stays separate and the render-blocking `index-D4ar0pPm.css` keeps its
+   hash. So it is a false red that fails safe. Not fixed (a night's subject is
+   not somebody else's instrument); the shape sits in `src/lib/types.ts`
+   instead, and ROADMAP § 7 holds it with the one-line repair.
+3. **A FLOOR chosen loose cannot see your own addition going away.** Adding a
+   fourth mount to `repeated-control-names.test.tsx` and raising its floors
+   from « 3 lists, 10 rows » to 4 and 13 looked right and was worth nothing: the
+   three mounts that file was written with already walk **4 lists and 14 rows**,
+   so the mutation deleting my mount came back GREEN. Measured with and without,
+   the honest numbers are **5 and 17**. In CLARITY § 7.
+4. **A guard looks redundant when you measure the thing it does not protect.**
+   `min-width: 0` on the two flex items: with `overflow-wrap` present the
+   document holds at 320 px either way, so I removed it as *« two guards where
+   one suffices »*. Measured against the item's own box instead, the longest row
+   is **266 px wide in a 262 px track and overhangs the list by 4 px** — one
+   button out of line in a column of three, inside the panel, so no reading of
+   `scrollWidth` would ever have said so. Restored, with both numbers beside it.
+5. **A repository URL is not an unbreakable token.** UAX #14 allows a break
+   after `/` and after `-`, so `https://github.example.com/acme-internal/
+   checkout-service-backend` wraps at 320 px with no `overflow-wrap` at all.
+   What needs the break is a long SEGMENT, which the inventory's 400-character
+   field allows: with `/srv/` + 60 characters the document is **530 px** with no
+   break and **320 px** with it. And `anywhere` and `break-word` measure the
+   SAME on this element — the three-elements-measured claim this project
+   carries is about elements whose automatic minimum is still in play.
+6. **Chromium inserts a space between two block spans in an accessible name,
+   and jsdom's computation does not.** The pick buttons read *« Billing API
+   /SRV/src/Billing-API »* out of `Accessibility.getFullAXTree`, and
+   `Billing API/srv/src/billing-api` out of Testing Library's computation. Both
+   are usable — the sweep only needs uniqueness — but they are not the same
+   string, and a test asserting the spaced form would be asserting Chromium's
+   algorithm through a library that does not implement it.
+7. **A closed `<details>` keeps its controls out of the AX tree, measured
+   again**: 0 buttons closed, 3 open. That is right for a disclosure and it is
+   exactly why the refusal beside it is never inside the fold.
+8. **`200` is a legal inventory and it is a wall.** `normalizeInventory` accepts
+   200 entries; that list measures **4,893 px at 1280 px and 19,483 px at 375**,
+   taking the launcher from 740 px to 5,492 — the submit button buried on the
+   install that filled its table in. Closed it costs **44 px / 64 px** at three
+   entries or two hundred.
+9. **A "pristine" copy taken after an experiment is the experiment.** My
+   `styles.keep` snapshot was made AFTER a loop that had left
+   `overflow-wrap: break-all` in the sheet, so every later measurement, and the
+   file I nearly committed, carried a spelling the comment beside it said was
+   not there. Caught by the mutation harness: two patterns matched 0 times and
+   it reported BROKEN MUTATION instead of a survival. **The harness's « did the
+   pattern apply » guard is what found a defect in the working tree**, which is
+   not what it was written for.
+
+**Do not redo.**
+
+- **Do not name a type from `./vulnpipe/VulnPipeSection.tsx` in console code**,
+  even `import type`. Learning 2: erased, harmless, and `css-reachability` goes
+  red. `src/lib/types.ts` is the home.
+- **Do not put the pick list in a `<select>`, and do not cap it.** A clip
+  nobody is told about is this project's own documented hole; a select carries a
+  selection state that does not exist here (the field is the state). The fold
+  with the count in its summary is the shape, and learning 8 is the number
+  behind it.
+- **Do not add a `defaultOpen` threshold to that fold.** Two reasons: a count
+  that fits at 1280 px is a wall at 375, and `Fold` freezes `defaultOpen` at
+  mount while this list arrives asynchronously.
+- **Do not make the launcher read `/api/settings` itself.** `QueueLink`'s
+  comment is the rule: the Code tab takes what the console holds as a PROP so
+  it keeps working beside the snapshot's error screen. It would also have
+  broken five existing tests that mount the section with no network.
+- **Do not guess `file` vs `directory` from a path.** The tabs constrain
+  nothing and the server recognises the form; a guess here overrides a choice
+  somebody made.
+- **Do not drop `min-width: 0` from `.vp-declared-list > li` or
+  `.vp-declared-item`.** Learning 4, with the 266-in-262 measurement.
+
+**Found and NOT fixed, with why.**
+
+- **`css-reachability.test.ts`'s type-import over-report** — learning 2, now
+  ROADMAP § 7 with the repair written out. A false red, failing safe, and not
+  tonight's subject.
+- **The launcher's prefill still receives the bag's spelling.** § 7's *« a scan
+  target nobody authenticated »* is untouched: this list is a second, TRUSTED
+  door beside it, and taking one of that entry's three options inside a feature
+  nobody asked to change would be the behaviour change J0.8 already refused.
+- **No search over the declared list.** Two hundred entries behind one click is
+  a fold doing its job; two hundred somebody has to read wants a filter, which
+  is a feature.
+- **Standing leads, re-checked tonight and unchanged**: the relay's missing
+  deadline (§ 7, measured 11-04 — **still the sharpest non-J0 item, and five
+  Sundays/Thursdays have now passed it over**); `http_status` left `null` on the
+  Lookup tab's size refusal; the wrong-SHAPE model fallback reported as
+  `fallback_api_unavailable`; the ATT&CK tagging cost over an uncapped
+  `raw_log`; the arbiter's own answer spread in unvalidated; `secretMatches`'s
+  comment claiming a digest it does not compute; `connectionString(false)` with
+  no caller; `finding_id` travelling unfenced; the two n8n-era root directories
+  (`schemas/`, `slack/`); both services still `listen(PORT)` with no host;
+  `.soc-warn-note` as a `<span>` on one Settings field; `var(--accent)` as text
+  failing WCAG 1.4.3 on three themes; the French comments under
+  `server/engine/`; `VulnPipe/src`'s 180 flagged literals; the two timestamps
+  `routes/rules.ts` composes and the INSERT discards; the two `COPY` buttons
+  wanting `aria-labelledby`; Settings → Assistant's two `SAVE` buttons;
+  `connectStdio` with no caller.
+
+**Verified** (Node 22.23.5, npm 10.9.9, TypeScript 5.9.3, Chromium 1243,
+PostgreSQL 16.15; every command run and its output read):
+
+| Command | Result |
+|---|---|
+| baseline typecheck / test / build (console) | **0 errors**, **2149 passed \| 1 skipped** (144 files), clean |
+| the hole, measured on the unmodified section | **3 declared, 0 named, `api.settings()` called 0 times** |
+| `npm run typecheck` (console, after) | **0 errors** |
+| `npm test` (console, after) | **2173 passed \| 1 skipped** (145 files) |
+| `MENATER_TEST_PG` variant | **2206 passed \| 0 skipped** against a real PostgreSQL 16.15 |
+| `npm run build` | clean. Eager `index-D4ar0pPm.css` **57.91 kB, same hash as the baseline** — the new rules all went into the deferred sheet (27.16 → 27.89 kB); eager JS 447.27 → **447.96 kB** (gzip 131.23 → 131.45) |
+| `npm run typecheck` / `npm test` (VulnPipe, untouched) | **0 errors**, **502 passed** |
+| `GET /api/settings`, three-entry table | **1,106 B raw / 591 B gzipped** — below `respond.ts`'s 4 kB floor, so 1,106 B travels |
+| Chromium, 3 entries, 1280 / 375 / 320 px | closed: block **44 / 64 / 64 px**, `scrollWidth` == viewport at all three; open: **180 / 397 / 438 px**, no overflow, items 391 / 317 / 262 px |
+| Chromium, **200 entries** (the legal ceiling) | closed **44 / 64 px** and the launcher unchanged; open **4,933 / 19,543 / 19,564 px** |
+| the repository on screen | `/SRV/src/Billing-API` in, **`/SRV/src/Billing-API`** rendered, `text-transform: none`, mono, `--muted` on all six themes |
+| accessible names, `getFullAXTree` walked from the root | **« Billing API /SRV/src/Billing-API »** and two more; **0** buttons in the tree with the fold closed, **3** open |
+| focus ring, real `Tab` presses | `:focus-visible` true on all three picks, `2px solid var(--focus)`, offset 2px; one stop per pick |
+| the read REFUSED (503 through the real `lib/api.ts`) | *« The service inventory could not be read … Database (rules): connect ECONNREFUSED 127.0.0.1:5432 »*, not inside the fold, no block, no login screen |
+| an EMPTY table, before vs after | the launcher's rendered HTML **byte-identical** at 1280 / 375 / 320 px, height unchanged (583 / 767 / 891) |
+| the break, with `/srv/` + 60 characters | document **530 px** with no `overflow-wrap`, **320 px** with it; `anywhere` == `break-word` here |
+| `min-width: 0`, against the item's own box | **266 px in a 262 px track, 4 px past the list** without it; 262 / 262 / 262 with it |
+| Mutation pass, 20 mutations | **20 killed.** Control green FIRST and LAST (31/31, same total), every mutation seen to change its file |
+
+| Mutation | Result |
+|---|---|
+| CONTROL (unmutated), first AND last | GREEN both times (31/31) |
+| M1 the declared block never rendered | RED (14) |
+| M2 `pick` tidies the string it was given | RED (1) |
+| M3 the form tab never leaves `github` | RED (1) |
+| M4 a path is guessed to be a folder | RED (1) |
+| M5 the pick also launches | RED (2) |
+| M6 a refused read renders as an empty table | RED (4) |
+| M7 the refusal filed inside the fold | RED (1) |
+| M8 the fold open on arrival | RED (1) |
+| M9 the summary carries no count | RED (2) |
+| M10 the count is always plural | RED (1) |
+| M11 the repository takes the display register | RED (1) |
+| M12 the repository may not break at all | RED (1) |
+| M13 / M13b the two flex items keep their automatic minimum | RED (1) each |
+| M14 the picks stay live during a scan | RED (1) |
+| M15 the read keyed on `codeMounted`, so never re-read | RED (3) |
+| M16 the read on every console load | RED (3) |
+| M17 an expired session printed beside the field | RED (1) |
+| M18 the repository not named on the row | RED (3) |
+| M19 the new list dropped from the console-wide sweep | RED (1) |
+
+Three of those corrected the TESTS rather than the code, which is the point of
+running them: M7 survived twice (first as a mutation that ADDED a notice rather
+than moving one, then because the error and the list are mutually exclusive in
+`App.tsx` — the claim is now driven with both at once, a shape a caller may
+hand the form), and M19 survived because of learning 3.
+
+---
+
 ## 2026-12-06 — Sunday · Maintenance and state of the project
 
 **Subject**: **a critical advisory in VulnPipe's production tree — and the

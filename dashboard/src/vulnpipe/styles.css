@@ -281,6 +281,86 @@
   font-weight: 700;
 }
 
+/* --- J0.9: the code this team has declared --------------------------------
+
+   Placed next to the field it fills rather than at the end of the sheet: this
+   file has `@media` blocks in the middle, so it has no "end" — a rule written
+   after them cancels them at equal specificity. */
+
+/* The fold is the console's own `.soc-fold`, so this only spaces the block
+   from the field above it. */
+.vp-declared { margin: 0 0 16px; }
+
+.vp-declared-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+}
+
+/* TWO DECLARATIONS, AND BOTH WERE MEASURED — the first reading of this block
+   got each of them wrong in a different direction.
+
+   The BREAK is what keeps the page off its own right-hand edge, and a
+   repository URL is NOT the thing that needs it: UAX #14 allows a break after
+   `/` and after `-`, so `https://github.example.com/acme-internal/checkout-
+   service-backend` wraps at 320px with no help at all. What does not wrap is a
+   long SEGMENT, which the inventory's 400-character field allows — with
+   `/srv/` + 60 characters, measured on the real console at a 320px viewport,
+   the document is 530px with no `overflow-wrap` and 320px with it.
+
+   `min-width: 0` then looked redundant, because with the break present the
+   document stays at 320px either way. It is not: measured against the right
+   criterion, the item's own box, the longest row is **266px wide in a 262px
+   track and its right edge sits 4px past the list** — one button out of line
+   in a column of three, inside the panel, so no amount of looking at
+   `scrollWidth` would ever have said so. A guard looks redundant when you
+   measure the thing it does not protect. */
+.vp-declared-list > li { flex: 1 1 240px; min-width: 0; display: flex; }
+
+.vp-declared-item {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: block;
+  text-align: left;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.vp-declared-item:hover:not(:disabled) { border-color: var(--accent); }
+.vp-declared-item:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.vp-declared-service { display: block; font-size: 0.9rem; }
+
+/* The repository is a VALUE: mono because it came from the machine and is
+   exact, and `text-transform: none` because it is case-sensitive everywhere it
+   is used — the sheet gives its own prose capitals, and a re-cased path is also
+   the path a screen reader dictates.
+
+   `anywhere` and `break-word` measure the SAME here (320px either way): with
+   no automatic minimum left to floor, wrapping the visible line is enough.
+   `anywhere` is kept because it is the spelling that also takes part in
+   min-content sizing, so it goes on holding the day this element sits in a
+   flex or grid item whose automatic minimum decides a track — the argument
+   `.vp-finding-route` already records, and it is a reason rather than a
+   measurement this element has. */
+.vp-declared-repo {
+  display: block;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--muted);
+  text-transform: none;
+  overflow-wrap: anywhere;
+  margin-top: 4px;
+}
+
 .vp-mode {
   border: 1px solid var(--line);
   border-radius: var(--radius);

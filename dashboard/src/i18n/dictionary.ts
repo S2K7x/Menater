@@ -63,6 +63,11 @@ export interface Dictionary {
     help: Record<'directory' | 'file' | 'github', string>;
     placeholder: Record<'directory' | 'file' | 'github', string>;
     missingTarget: string;
+    /** J0.9 — the code the operator declared in the service inventory. */
+    declaredTitle: string;
+    declaredCount: (services: number) => string;
+    declaredHelp: string;
+    declaredUnread: (reason: string) => string;
     scopeLegend: string;
     fullTitle: string;
     fullHelp: string;
@@ -565,6 +570,13 @@ const EN: Dictionary = {
       github: 'https://github.com/user/project',
     },
     missingTarget: 'Tell us what to analyze to continue.',
+    declaredTitle: 'Code your team has declared',
+    declaredCount: (services: number) => `${services} ${services === 1 ? 'service' : 'services'}`,
+    declaredHelp:
+      'From the service inventory in Settings. Pressing one fills the box above — nothing is '
+      + 'estimated and nothing is scanned until you launch it.',
+    declaredUnread: (reason: string) =>
+      `The service inventory could not be read, so the code your team declared is not listed here. ${reason}`,
     scopeLegend: 'How much of it?',
     fullTitle: 'The whole project',
     fullHelp: 'Slower and more expensive, but nothing is left out. Do this the first time.',

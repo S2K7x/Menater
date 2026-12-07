@@ -27,6 +27,8 @@ import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'reac
 
 import { useI18n } from '../../i18n/context.tsx';
 import { arrowTarget } from '../../components/arrow-keys.ts';
+import { Fold } from '../../components/Guidance.tsx';
+import type { DeclaredCode } from '../../lib/types.ts';
 import { Icon, type IconName } from './Icon.tsx';
 
 export type TargetKind = 'directory' | 'file' | 'github';
@@ -51,6 +53,14 @@ export interface ScanLauncherProps {
   defaultKind?: TargetKind;
   /** Étendue présélectionnée, depuis les réglages. */
   defaultMode?: 'full_scan' | 'incremental_scan';
+  /**
+   * J0.9 — the service inventory, read by `App.tsx` when this tab is opened.
+   *
+   * Optional, and absent leaves this form exactly as it was: the same shape
+   * `QueueLink` has, for the same reason — the Code tab must still run a scan
+   * on a console that cannot reach anything else.
+   */
+  declared?: DeclaredCode | null;
 }
 
 
@@ -60,6 +70,7 @@ export function ScanLauncher({
   defaultPath = '',
   defaultKind = 'directory',
   defaultMode = 'full_scan',
+  declared = null,
 }: ScanLauncherProps) {
   const { t } = useI18n();
   const [kind, setKind] = useState<TargetKind>(defaultKind);
@@ -96,6 +107,38 @@ export function ScanLauncher({
     if (to === from) return;
     setKind(TARGET_KINDS[to]);
     bar.current?.querySelectorAll<HTMLElement>('[role="tab"]')[to]?.focus();
+  };
+
+  /**
+   * J0.9 — a declared repository fills the box. It launches nothing.
+   *
+   * ==========================================================================
+   * THE STRING IS THE OPERATOR'S, CHARACTER FOR CHARACTER
+   *
+   * `repository` is what they typed into the inventory, and it is an INPUT:
+   * `classifyTarget` tests the disk first and resolves a relative path against
+   * the service's own working directory, so a path that arrives re-cased or
+   * shortened reaches a different directory that exists, with no error — the
+   * defect `ScanState.launchedTarget` was added for. Nothing here trims, cases
+   * or abbreviates it; the display rules are in the stylesheet, where
+   * `.vp-declared-repo` undoes the capitals this sheet gives its own prose.
+   *
+   * ==========================================================================
+   * THE FORM TAB MOVES ONLY WHERE THE VALUE DECIDES IT
+   *
+   * A `http(s)` address is unambiguously the github form, and that is the one
+   * thing the string settles — the same test `App.tsx` applies to an incident
+   * card's prefill. A path is a file or a folder and we do not guess which:
+   * the server recognises the form on its own (`scan-target.ts`) and the tabs
+   * constrain nothing, so the tab is left alone unless it would otherwise
+   * describe the value as something it is not. Which is exactly the `github`
+   * tab under a path, and nothing else.
+   * ==========================================================================
+   */
+  const pick = (repository: string) => {
+    setTarget(repository);
+    if (/^https?:\/\//i.test(repository)) setKind('github');
+    else if (kind === 'github') setKind('directory');
   };
 
   return (
@@ -150,6 +193,58 @@ export function ScanLauncher({
           {t.launcher.missingTarget}
         </p>
       )}
+
+      {/* J0.9 — the inventory could not be read. SAID, never collapsed into
+          "the table is empty": the two call for different things, and this one
+          carries the server's own sentence. A BLANK reason is not a reason, so
+          an empty string renders nothing — `lib/api.ts`'s own rule, and an
+          empty banner says less than no banner. */}
+      {declared?.error ? (
+        <p className="vp-notice" role="note">
+          {t.launcher.declaredUnread(declared.error)}
+        </p>
+      ) : null}
+
+      {/* J0.9 — the code this team declared. One press fills the box above.
+          Each button names ITS row (the service AND the repository), because
+          twenty buttons reading "Use this" name nothing — CLARITY.md § 8 —
+          and both words are visible inside it, so the accessible name
+          contains the visible label (WCAG 2.2 § 2.5.3). Measured in Chromium:
+          "Billing API /SRV/src/Billing-API".
+
+          FOLDED, AND THE SUMMARY IS WHAT ANNOUNCES IT. `normalizeInventory`
+          accepts 200 entries, and measured on the real console that list is
+          4,893 px at 1280 px and 19,483 px at 375 — the launcher goes from 740
+          to 5,492 px, so the submit button this page exists for is buried.
+          A threshold on `defaultOpen` would be a number that is right at one
+          width and wrong at another. What the summary owes is the count: a
+          capability nothing announces does not exist for whoever does not know
+          it is there, and "3 services" is the announcement. */}
+      {declared && declared.entries.length > 0 ? (
+        <div className="vp-declared">
+          <Fold
+            title={t.launcher.declaredTitle}
+            hint={t.launcher.declaredCount(declared.entries.length)}
+          >
+            <span className="vp-field-help">{t.launcher.declaredHelp}</span>
+            <ul className="vp-declared-list">
+              {declared.entries.map((entry, index) => (
+                <li key={index}>
+                  <button
+                    type="button"
+                    className="vp-declared-item"
+                    onClick={() => pick(entry.repository)}
+                    disabled={busy}
+                  >
+                    <span className="vp-declared-service">{entry.service}</span>
+                    <span className="vp-declared-repo">{entry.repository}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Fold>
+        </div>
+      ) : null}
 
       {/* Le choix de l'étendue n'a de sens que sur un projet versionné : sur un
           fichier seul, il n'y a rien à comparer. */}
