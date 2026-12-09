@@ -37,6 +37,7 @@ import {
   fetchNoRedirect,
   LlmError,
   parseJsonOutput,
+  readProviderBody,
   withRetry,
   type LlmClient,
   type LlmRequest,
@@ -183,10 +184,17 @@ export class OpenAiCompatibleClient implements LlmClient {
       );
     }
 
-    const json = (await response.json()) as OpenAiResponseBody;
+    // NOT `response.json()`: a refusal whose body is not JSON would throw a
+    // SyntaxError about JSON syntax here, before the classification below has
+    // had a chance to call a 429 a rate limit — and `withRetry` only retries
+    // an `LlmError`. See `readProviderBody` for the measurements.
+    const { json, unreadable } = await readProviderBody<OpenAiResponseBody>(response);
 
     if (json.error || !response.ok) {
-      const message = json.error?.message ?? `HTTP ${response.status}`;
+      // The status is what speaks when the body cannot, and what arrived
+      // instead is named rather than guessed at.
+      const message = json.error?.message
+        ?? (unreadable === null ? `HTTP ${response.status}` : `HTTP ${response.status} — ${unreadable}`);
       const kind =
         response.status === 429
           ? 'rate_limit'
@@ -196,6 +204,18 @@ export class OpenAiCompatibleClient implements LlmClient {
               ? 'unavailable'
               : 'unknown';
       throw new LlmError(this.provider, kind, `${this.provider} : ${message}`, kind !== 'auth');
+    }
+
+    // The status says the call worked, so a body we could not read is an
+    // ANSWER that is unusable. `Réponse vide` below is true of a JSON answer
+    // carrying no content and of nothing else.
+    if (unreadable !== null) {
+      throw new LlmError(
+        this.provider,
+        'bad_output',
+        `${this.provider} answered HTTP ${response.status} and ${unreadable}`,
+        true
+      );
     }
 
     const raw = json.choices?.[0]?.message?.content ?? '';

@@ -2827,6 +2827,119 @@ holds the door on irreversible actions.
 
 ## 7. Known technical debt
 
+### ~~The four model adapters put a JSON parser in charge of their own error message~~ — closed 2026-12-09
+
+The failure path of the one call this half pays for, and it had no coverage at
+all: of the 502 tests, `redirect.test.ts` was the only file that drove these
+clients, and it drives redirects.
+
+All three `fetch`-based adapters read their answer with
+`await response.json()`, placed AFTER the try that catches a call which could
+not be MADE and BEFORE the status classification. So a refusal whose body is
+not JSON never reached the classification: the parser threw first. And
+`withRetry` retries an `LlmError` and nothing else, so **the retry went with
+the message**.
+
+Measured on Node 22.23.5 over real loopback sockets, one server per shape.
+`requests` is how many times the server was dialled:
+
+| answer | before | requests | after | requests |
+|---|---|---|---|---|
+| 429 + `text/html` page | `SyntaxError: Unexpected token '<'` | 1 | `rate_limit`, retryable | 3 |
+| 429 + JSON error (**control**) | `rate_limit`, retryable | 3 | unchanged | 3 |
+| 401 + empty body | `SyntaxError: Unexpected end of JSON input` | 1 | `auth`, not retryable | 1 |
+| 502 + `text/html` page | `SyntaxError: Unexpected token '<'` | 1 | `unavailable`, retryable | 3 |
+| 200, body cut after the head | `TypeError: terminated` | 1 | `bad_output`, names the cut | 1 |
+| 200 + literal `null` | `TypeError: Cannot read properties of null` | 1 | `bad_output`, names the shape | 1 |
+
+The control is what makes the before column worth reading: with a JSON body
+the same 429 WAS classified and WAS retried three times. And the first row is
+not a corner — it is the ordinary shape of a rate limit imposed by a gateway
+in front of a provider rather than by the provider, since Cloudflare answers
+HTML carrying `error code: 1015`. **So the one refusal that layer exists for
+was the one it could not see.**
+
+**The fourth adapter is the sharpest and a sweep of call sites walks past it.**
+`anthropic.ts` calls no `fetch`: the SDK owns the socket, and the SDK gets the
+refusals RIGHT — measured, a 429 is `rate_limit` and a 401 is `auth`, because
+it classifies the status before it parses. That is the control which says the
+other three were the outliers. What it does not survive is a SUCCESS status
+whose body is not a message: a captive portal answering 200 with HTML made
+`message.content` undefined and `.filter` reached a scan report as V8's own
+*« Cannot read properties of undefined (reading 'filter') »*, and an empty 200
+surfaced as the SDK parser's own `SyntaxError`, caught by the last
+catch-all and forwarded verbatim.
+
+**Where the fix lives, and why there.** `readProviderBody` in `types.ts`, the
+module all four import and which already holds `fetchNoRedirect`,
+`parseJsonOutput` and `withRetry` — the single outbound door of this half
+(measured: `grep -rn 'fetch('` over `src/` returns exactly one line, inside
+`fetchNoRedirect`). The rule this repository already states about
+`fetchWithDeadline` applies: *a primitive that has to be re-typed by hand is a
+primitive that will eventually be forgotten.*
+
+**What the fix had to get right.**
+
+- **The three states a body can be in are three sentences.** `response.text()`
+  rejects AFTER the status line is in — measured, `TypeError: terminated`,
+  cause `other side closed`, code `UND_ERR_SOCKET` — and calling that *empty*
+  sends somebody looking for the intermediary that answered nothing when the
+  fault is the network. Unread names the cut, empty says empty, present is
+  quoted. The console paid for this exact distinction on `makeNotify`.
+- **A body that PARSES is not therefore readable.** `null`, a number, a string
+  and an array are valid JSON naming no field, and `null.error` throws. What
+  is handed back is ALWAYS an object, so no caller can crash on a field read.
+- **The happy path is byte-identical.** When the body parses and names a
+  reason, every adapter's sentence is exactly what it was; the status is not
+  bolted on. Four boundary claims say so and pass before AND after.
+- **Gemini had no `retry` option**, although `CLAUDE.md` asserted every client
+  took one *"so the error tests pass `{ attempts: 1 }`"*. That is not cosmetic:
+  it is WHY this adapter's refusal path had no coverage. Measured on the
+  boundary test, against a retryable 429: **4,268 ms** without the option,
+  3 ms with it. A test that waits out a real backoff to check a classification
+  is the test people learn to ignore.
+
+**Two things the test pass taught, and both are about the instrument.**
+
+- **A text sweep was unavailable, so the subtraction is behavioural.** This
+  half's `typescript` is **7.0.2**, the native port, which exports no compiler
+  API — measured, two exported keys — so the console's `ts.createSourceFile`
+  idiom does not transfer; and this directory's own prose quotes
+  `response.json()` a dozen times, so a regex over the source would vouch for
+  a comment. What is claimed instead is derived at run time: every exported
+  class in the directory with a `complete` method is either driven against
+  these seven answer shapes or carries a written exemption, asserted in both
+  directions. A fifth adapter is covered on the day it is written (M13), and a
+  walk that finds nothing fails on its floor (M14).
+- **My own guard rebuilt the defect it was written to close, twice.** The first
+  version read `message.content` off something that may not be an object; the
+  second fixed that and still sat BELOW the `stop_reason` read, which is a
+  field access too. Both were caught by the tests and both are pinned by a
+  mutation (M11, M12). *Grep for the neighbours of the line you are fixing* —
+  including the line above it.
+
+**What stays open**, measured or named rather than half-closed:
+
+- **This half has no `describeFetchError`.** The catch around `fetchNoRedirect`
+  is where a call that could not be MADE lands, and it forwards
+  `(error as Error).message`: measured, `fetch failed` for a refused port, an
+  unresolvable name, a firewall and an expired certificate alike — the exact
+  defect the console closed with `describeFetchError` and carried to four
+  screens. Worse on Ollama, whose sentence ends *« Est-il démarré
+  (`ollama serve`) ? »*: a socket that dies after a 200 took that branch in
+  one probe, so the question is about a state that did not occur.
+- **No cap on a provider's response body.** `readProviderBody` reads it whole,
+  and the base URL is operator-configured on every adapter. The console's
+  `readCapped` points the same rule OUTWARD at a polled source and
+  `outbound-cap.test.ts` keeps it as a subtraction; this half has no
+  equivalent. Not measured tonight, and the honest statement is that it is the
+  mirror of a rule this project has already paid for four times.
+- **The new sentences are English beside French neighbours.** `CLAUDE.md` asks
+  for English and `VulnPipe/src`'s 180 French literals are the standing lead
+  that covers it; rewriting the adapters' prose is that subject, not this one.
+- **`orchestration/webhook.ts` imports `LlmError` and references it nowhere
+  else.** A dead import, found while tracing where these errors land.
+
 ### `alert_id` is unconstrained at the door, and three readers rest on it — found 2026-12-08
 
 The residue X2.3 leaves, named rather than half-closed.

@@ -208,6 +208,110 @@ export async function fetchNoRedirect(
 }
 
 /**
+ * Reads a provider's answer without putting a JSON parser in charge of the
+ * diagnosis.
+ *
+ * ---------------------------------------------------------------------------
+ * WHY THIS EXISTS
+ *
+ * All three HTTP adapters read their answer with `await response.json()`,
+ * placed AFTER the try that catches a call which could not be made and BEFORE
+ * the status classification. So a refusal whose body is not JSON never reached
+ * the classification at all: `response.json()` threw a `SyntaxError` about
+ * JSON syntax, naming neither the provider nor the status — and `withRetry`
+ * only retries an `LlmError`, so the retry went with it.
+ *
+ * MEASURED on Node 22.23.5, real loopback sockets, one server per shape:
+ *
+ *   answer                     before                              requests
+ *   429 + text/html page       SyntaxError: Unexpected token '<'   1
+ *   429 + JSON error (control) LlmError rate_limit, retryable      3
+ *   401 + empty body           SyntaxError: Unexpected end of…     1
+ *   502 + text/html page       SyntaxError: Unexpected token '<'   1
+ *   200, body cut after head   TypeError: terminated               1
+ *   200 + literal `null`       TypeError: Cannot read properties…  1
+ *
+ * The first row is the ordinary shape of a rate limit imposed by a gateway in
+ * front of a provider rather than by the provider: Cloudflare answers HTML
+ * carrying `error code: 1015`. So the one refusal `withRetry` was written for
+ * was the one it could not see.
+ *
+ * ---------------------------------------------------------------------------
+ * THE THREE STATES, KEPT DISTINCT
+ *
+ * `response.text()` rejects AFTER the status line is already in — a truncated
+ * `content-length`, a connection the other end drops mid-answer. Reporting
+ * that as an empty body sends somebody looking for the intermediary that
+ * answered nothing when the fault is the network, so *unread*, *empty* and
+ * *present but not a JSON object* are three sentences and not one.
+ *
+ * A body that PARSES is not therefore readable: `null`, a number and a string
+ * are valid JSON naming no field, and `null.error` throws. What is handed back
+ * is always an object, so a caller reading a field off it cannot crash.
+ *
+ * The quoted text is clipped and flattened to one line: it is chosen by
+ * whoever answered, it is persisted in the run journal, and it is printed in a
+ * scan report.
+ */
+export interface ProviderBody<T> {
+  /**
+   * The provider's own answer, or an EMPTY object when the body was not a
+   * readable JSON object — never `null`, so a field read cannot throw.
+   */
+  json: T;
+  /**
+   * What arrived instead, as a sentence a caller can put after its status.
+   * `null` when `json` really is the provider's answer.
+   */
+  unreadable: string | null;
+}
+
+/**
+ * Enough of a foreign answer to recognise who sent it, on one line.
+ *
+ * Clipped and flattened because the text is chosen by whoever answered, it is
+ * persisted in the run journal, and it is printed in a scan report.
+ */
+export function quoteBody(text: string): string {
+  const oneLine = text.replace(/\s+/g, ' ').trim();
+  return oneLine.length > 120 ? `${oneLine.slice(0, 120)}…` : oneLine;
+}
+
+export async function readProviderBody<T>(response: Response): Promise<ProviderBody<T>> {
+  let text: string;
+  try {
+    text = await response.text();
+  } catch (error) {
+    // Measured: `TypeError: terminated`, cause `other side closed`, code
+    // `UND_ERR_SOCKET`. The cause is the half that says what happened.
+    const cause = (error as { cause?: { message?: string } }).cause?.message;
+    return {
+      json: {} as T,
+      unreadable: `the answer was cut before it could be read (${cause ?? (error as Error).message})`,
+    };
+  }
+
+  if (text.trim() === '') return { json: {} as T, unreadable: 'the body is empty' };
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    const type = response.headers.get('content-type')?.split(';')[0]?.trim();
+    return {
+      json: {} as T,
+      unreadable: `the body is not JSON${type ? ` (${type})` : ''}: ${quoteBody(text)}`,
+    };
+  }
+
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { json: {} as T, unreadable: `the body is JSON but not an object: ${quoteBody(text)}` };
+  }
+
+  return { json: parsed as T, unreadable: null };
+}
+
+/**
  * Réessaie un appel sur erreur transitoire (quota, serveur indisponible).
  *
  * Motivé par une observation : sur le palier gratuit Gemini (20 requêtes/min),
