@@ -32,10 +32,12 @@ import {
   fetchNoRedirect,
   LlmError,
   parseJsonOutput,
+  readProviderBody,
   withRetry,
   type LlmClient,
   type LlmRequest,
   type LlmResponse,
+  type RetryOptions,
 } from './types.ts';
 
 const DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
@@ -53,6 +55,18 @@ export interface GeminiOptions {
    */
   thinkingLevel?: 'low' | 'high';
   timeoutMs?: number;
+  /**
+   * How a transient failure is retried, as on `OllamaOptions` and
+   * `OpenAiCompatibleOptions`. (New comments here are English, per the root
+   * `CLAUDE.md`; this file's existing French is a standing lead of its own.)
+   *
+   * Exposed for the TESTS, and for the same reason as the other two: checking
+   * that a refusal is classified `rate_limit` otherwise meant SERVING the real
+   * delay — measured at 4,268 ms on one 429 against 3 ms with this option —
+   * which is the slow test people learn to ignore. That is measurably why this
+   * adapter's refusal path had no coverage at all.
+   */
+  retry?: RetryOptions;
 }
 
 interface GeminiResponseBody {
@@ -76,6 +90,7 @@ export class GeminiClient implements LlmClient {
   private readonly baseUrl: string;
   private readonly thinkingLevel: 'low' | 'high';
   private readonly timeoutMs: number;
+  private readonly retry?: RetryOptions;
 
   /**
    * Passe à true dès que le modèle rejette `thinkingConfig`.
@@ -97,6 +112,7 @@ export class GeminiClient implements LlmClient {
     this.baseUrl = options.baseUrl ?? DEFAULT_BASE_URL;
     this.thinkingLevel = options.thinkingLevel ?? 'low';
     this.timeoutMs = options.timeoutMs ?? 120_000;
+    this.retry = options.retry;
   }
 
   private buildBody(request: LlmRequest): unknown {
@@ -114,7 +130,9 @@ export class GeminiClient implements LlmClient {
     };
   }
 
-  private async post(request: LlmRequest): Promise<{ response: Response; json: GeminiResponseBody }> {
+  private async post(
+    request: LlmRequest
+  ): Promise<{ response: Response; json: GeminiResponseBody; unreadable: string | null }> {
     let response: Response;
     try {
       response = await fetchNoRedirect(
@@ -138,34 +156,43 @@ export class GeminiClient implements LlmClient {
         true
       );
     }
-    return { response, json: (await response.json()) as GeminiResponseBody };
+    // NOT `response.json()`: a refusal whose body is not JSON would throw a
+    // SyntaxError about JSON syntax here, before `completeOnce` has had a
+    // chance to call a 429 a rate limit — and `withRetry` only retries an
+    // `LlmError`. See `readProviderBody` for the measurements.
+    const { json, unreadable } = await readProviderBody<GeminiResponseBody>(response);
+    return { response, json, unreadable };
   }
 
   async complete<T>(request: LlmRequest): Promise<LlmResponse<T>> {
     // Reprise sur quota : le palier gratuit plafonne à 20 requêtes/minute et
     // l'API indique elle-même le délai à respecter.
+    // The spread goes LAST: with nothing injected, `onWait` stays this one.
     return withRetry(() => this.completeOnce<T>(request), {
       onWait: (ms) =>
         console.error(`[gemini] quota atteint, nouvelle tentative dans ${Math.round(ms / 1000)}s`),
+      ...this.retry,
     });
   }
 
   private async completeOnce<T>(request: LlmRequest): Promise<LlmResponse<T>> {
     const started = Date.now();
 
-    let { response, json } = await this.post(request);
+    let { response, json, unreadable } = await this.post(request);
 
     // Le modèle refuse `thinkingConfig` : on retire le champ et on refait
     // l'appel une seule fois. Sans ça, tout un scan échoue sur un modèle
     // parfaitement utilisable — observé sur gemini-2.5-flash-lite.
     if (!this.thinkingUnsupported && /thinking/i.test(json.error?.message ?? '')) {
       this.thinkingUnsupported = true;
-      ({ response, json } = await this.post(request));
+      ({ response, json, unreadable } = await this.post(request));
     }
 
     if (json.error || !response.ok) {
       const status = json.error?.status ?? String(response.status);
-      const message = json.error?.message ?? 'erreur inconnue';
+      // The status is already in the prefix below, so what is named here is
+      // what arrived in place of an explanation.
+      const message = json.error?.message ?? unreadable ?? 'erreur inconnue';
       // Une clé invalide sort en 400 INVALID_ARGUMENT, pas en 401 (fait n°4).
       const kind =
         response.status === 429
@@ -176,6 +203,18 @@ export class GeminiClient implements LlmClient {
               ? 'unavailable'
               : 'unknown';
       throw new LlmError('gemini', kind, `Gemini ${status} : ${message}`, kind !== 'auth');
+    }
+
+    // The status says the call worked, so a body we could not read is an
+    // ANSWER that is unusable. `Réponse vide` below is true of a JSON answer
+    // carrying no candidate and of nothing else.
+    if (unreadable !== null) {
+      throw new LlmError(
+        'gemini',
+        'bad_output',
+        `Gemini answered HTTP ${response.status} and ${unreadable}`,
+        true
+      );
     }
 
     const candidate = json.candidates?.[0];

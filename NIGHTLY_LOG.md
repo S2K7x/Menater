@@ -4,6 +4,224 @@
 written in this repository is English. The French entries below are kept as
 they were — they are memory about live code, and rewriting them would lose it.*
 
+## 2026-12-09 — Wednesday · Tests and QA
+
+**Subject**: **the four model adapters put a JSON parser in charge of their own
+error message, and the retry went with it.** All three `fetch`-based adapters
+read their answer with `await response.json()`, placed AFTER the try that
+catches a call which could not be MADE and BEFORE the status classification —
+so a refusal whose body is not JSON never reached the classification at all,
+and `withRetry` retries an `LlmError` and nothing else. The failure path of
+the one call this half pays for, and of the 502 tests **not one drove it**:
+`redirect.test.ts` was the only file that constructs these clients, and it
+drives redirects.
+
+**Result**: PR opened on `claude/sleepy-volta-3h8bu2`. Five product files
+(`types.ts`, the three `fetch` adapters, and `anthropic.ts`), one new test file
+(`src/nodes/shared/llm/provider-body.test.ts`, **27 claims, 15 red on
+unmodified `main`**), plus `ROADMAP.md` (one § 7 entry, closed, with four open
+residues named) and `CLAUDE.md` (one traps row, one stale claim corrected, one
+stale suite count). VulnPipe **502 → 529**. The console was not touched and was
+run anyway: 2184 passed | 1 skipped, and the built bundle is **byte-identical**
+(`index-HZZCdabv.js` 447.96 kB, `index-D4ar0pPm.css` 57.91 kB, same hashes as
+the 12-08 baseline).
+
+**Note on the branch name.** `NIGHTLY.md` § 5 asks for
+`claude/nightly-YYYY-MM-DD-subject`; this session was handed
+`claude/sleepy-volta-3h8bu2` with an instruction not to push anywhere else, as
+every session since 09-12 was. The `claude/` prefix — the part NIGHTLY.md calls
+mandatory — holds either way. **Ninety-first entry saying so**; it is a line in
+the routine's configuration, not a thing a night can fix.
+
+**Why this subject.** The calendar rule did not preempt: the baseline at
+`9b6fd5c` (= `origin/main`), after `npm ci` on both halves, was typecheck
+**0 errors**, console **2184 passed | 1 skipped**, VulnPipe **502 passed**, a
+clean build and **no PR open**. Wednesday's brief is the FAILURE paths and
+*hunt the places where a `catch` returns green*. The sweep that found this was
+`grep -rn '\.json()' ` over both halves rather than the debt list: the console's
+seventeen `.catch(…)` sites are all either reasoned in a comment or already
+closed by an earlier night, and the three unguarded `response.json()` calls
+were all in `VulnPipe/src/nodes/shared/llm/`. Of the open § 7 items, the two
+that are Wednesday-shaped are both explicitly a human's decision (the relay's
+missing deadline, `alert_id` at the door) and were left there.
+
+**What I learned that is written nowhere else.**
+
+1. **The placement is the defect, not the call.** `await response.json()` is
+   fine where a body is known to be JSON. What made this invisible is that it
+   sits between the two things that would have handled it: the `catch` above
+   it is for a call that could not be MADE, and the classification below it
+   turns a status into `rate_limit` / `auth` / `unavailable`. The parser threw
+   in the gap. So the grep that finds this family is not *who reads a body* but
+   *what sits between the catch and the classification*.
+2. **The CONTROL is the whole of why the before column is worth reading, and
+   here it was a fourth file.** `anthropic.ts` calls no `fetch` — the SDK owns
+   the socket — and the SDK gets refusals RIGHT: measured, a 429 is
+   `rate_limit` and a 401 is `auth`, because it classifies the status before it
+   parses. That is what says the other three were the outliers rather than the
+   norm. A sweep of this directory's own call sites would have passed over it,
+   which is the note `redirect.test.ts` already carries about the same file.
+3. **A 429 carrying HTML is the ordinary shape, not a corner.** Cloudflare
+   answers `error code: 1015` as an HTML page, so a rate limit imposed in FRONT
+   of a provider is exactly the one `withRetry` could not see. Measured: one
+   request for the HTML 429, **three** for the same 429 with a JSON body.
+4. **`typescript` in VulnPipe is 7.0.2 — the native port — and it exports no
+   compiler API.** Measured: `Object.keys(require('typescript')).length` is
+   **2**. So the console's `ts.createSourceFile` idiom (`english-only.test.ts`,
+   `dead-exports.test.ts`) **does not transfer to this half**, and a sweep here
+   that needs comments stripped has no instrument. That is worth knowing before
+   somebody plans one. The console is on TypeScript 5.9.3.
+5. **So the subtraction had to be behavioural, and it is better for it.** Every
+   exported class in the directory carrying a `complete` method is read off the
+   DIRECTORY at run time and must be either driven against the seven answer
+   shapes or carry a written exemption — asserted in both directions, with a
+   floor. A fifth adapter is covered on the day it is written (mutation M13
+   adds one and is red), and a walk that finds nothing fails on the floor
+   (M14). No text, no comments to strip, nothing to go stale.
+6. **The three states a body can be in, re-measured on Node 22.23.5.**
+   `response.text()` rejects AFTER the status line is in — `TypeError:
+   terminated`, cause `other side closed`, code `UND_ERR_SOCKET` — and the
+   socket must be destroyed with a DELAY (150 ms here) or `fetch` itself
+   rejects and the body read is never reached. An empty body and a 204 both
+   give `''`. That is the console's `makeNotify` lesson, re-measured in the
+   other half rather than quoted.
+7. **A body that PARSES is not therefore readable, and `null` is the one that
+   crashes.** `null`, `42`, `"hi"` and `[]` are all valid JSON naming no field.
+   Measured through the real adapters before the fix: `42` and `"hi"` fell
+   through to `bad_output: Réponse vide`, and **`null` threw `TypeError: Cannot
+   read properties of null (reading 'error')`** — including on a 429, so a rate
+   limit became a V8 message.
+8. **My own guard rebuilt the defect it was written to close, TWICE, and the
+   tests caught both.** Version 1 read `message.content` off something that may
+   not be an object. Version 2 fixed that and still sat BELOW the
+   `stop_reason` read — which is a field access too, so a null answer threw
+   before the guard. *Grep for the neighbours of the line you are fixing,
+   including the line above it.* Both are pinned (M11, M12).
+9. **`GeminiOptions` had no `retry` option, and `CLAUDE.md` said every client
+   did.** Not cosmetic: it is measurably WHY that adapter's refusal path had no
+   coverage. The boundary claim that asserts Gemini keeps its own error status
+   took **4,268 ms** before (the real backoff, because `{ attempts: 1 }` was
+   ignored) and **3 ms** after. A testability affordance asserted in prose and
+   absent from one adapter is the same shape as a capability list written
+   beside the catalogue it describes.
+10. **A skip is not the way to say "this provider's vocabulary differs".** The
+    401 claim is `auth` on three adapters and `unavailable` on Ollama, which
+    dials a local server with no api key and classes everything but a 404 as
+    retryable **on purpose**. The first draft used `it.skipIf`, which put
+    `1 skipped` in the suite output — the shape this project refuses. It is a
+    derived subset (`KEYED = DRIVEN minus the local provider`) with the reason
+    written and the subtraction itself asserted, so a rename cannot silently
+    subtract nothing.
+11. **`vite:dynamic-import-vars` warns on a relative template import and not on
+    an absolute `file://` URL.** ``import(`./${file}`)`` printed a warning on
+    every run of the file; `import(new URL(file, import.meta.url).href)` is
+    silent and keeps the filesystem derivation. A warning per run is noise
+    people learn to read past.
+
+**Do not redo.**
+
+- **Do not reach for a text sweep in `VulnPipe/src`.** Learning 4: no compiler
+  API, and this directory's own prose quotes `response.json()` a dozen times,
+  so a regex over the source vouches for a comment.
+- **Do not drive these claims with an injected transport.** The same reason
+  `redirect.test.ts` gives, and it is stronger here: a fake hands back whatever
+  `Response` the test wrote, so it cannot produce a body that could not be READ
+  at all. All 27 claims use real loopback sockets, and the file runs in 1.2 s.
+- **Do not unify the four adapters' classification tables.** Ollama's coarseness
+  is deliberate (learning 10) and openai/gemini differ on how an invalid key
+  arrives (Gemini answers 400 INVALID_ARGUMENT, which its own header records).
+  Collapsing them would be a refactor around the fix and would change
+  behaviour nobody asked about.
+- **Do not bolt the status onto a message whose body named a reason.** Four
+  boundary claims assert the old sentence byte-for-byte
+  (`openrouter : rate limited, retry in 7s`, `Gemini RESOURCE_EXHAUSTED :
+  quota`, `openrouter : HTTP 418`, and the happy path); they pass before AND
+  after, on purpose.
+- **Do not add a cap to `readProviderBody` as part of this.** It is the right
+  next step and it is a policy number plus a sentence per caller; named in § 7.
+- **Do not match on an error message to recognise the SDK's parse failure.**
+  `anthropic.ts`'s own header says *« jamais de comparaison de chaînes »*;
+  `error instanceof SyntaxError` is a type check and is what M10 pins.
+
+**Found and NOT fixed, with why.**
+
+- **This half has no `describeFetchError`.** The catch around `fetchNoRedirect`
+  forwards `(error as Error).message`, which is `fetch failed` for a refused
+  port, an unresolvable name, a firewall and an expired certificate alike — the
+  defect the console closed and carried to four screens. Worse on Ollama, whose
+  sentence ends *« Est-il démarré (`ollama serve`) ? »*: a socket that died
+  after a 200 took that branch in one probe, so the question is about a state
+  that did not occur. Measured, named in § 7, and a subject of its own.
+- **No cap on a provider's response body**, at an operator-configured base URL.
+  The mirror of `readCapped`, unmeasured tonight. § 7.
+- **`orchestration/webhook.ts` imports `LlmError` and references it nowhere
+  else** — a dead import, found while tracing where these errors land. One
+  line, and not this subject.
+- **Standing leads, re-checked tonight and unchanged**: the relay's missing
+  deadline (§ 7, measured 11-04 — **still the sharpest non-J0 item, and seven
+  Sundays/Thursdays have now passed it over**); `alert_id` unconstrained at the
+  door; `http_status` left `null` on the Lookup tab's size refusal; the
+  wrong-SHAPE model fallback reported as `fallback_api_unavailable`; the
+  arbiter's own answer spread in unvalidated; `secretMatches`'s comment
+  claiming a digest it does not compute; `connectionString(false)` with no
+  caller; `finding_id` travelling unfenced; `css-reachability.test.ts`'s
+  type-import over-report; the two n8n-era root directories; both services
+  still `listen(PORT)` with no host; `.soc-warn-note` as a `<span>` on one
+  Settings field; `var(--accent)` as text failing WCAG 1.4.3 on three themes;
+  the French comments under `server/engine/`; `VulnPipe/src`'s 180 flagged
+  literals; the two timestamps `routes/rules.ts` composes and the INSERT
+  discards; the two `COPY` buttons wanting `aria-labelledby`; Settings →
+  Assistant's two `SAVE` buttons; `connectStdio` with no caller.
+
+**Verified** (Node 22.23.5, npm 10.9.9, vitest 4.1.12, VulnPipe TypeScript
+7.0.2 / console 5.9.3; every command run and its output read):
+
+| Command | Result |
+|---|---|
+| baseline (console) typecheck / test / build | **0 errors**, **2184 passed \| 1 skipped** (146 files), clean |
+| baseline (VulnPipe) typecheck / test | **0 errors**, **502 passed** (24 files) |
+| the hole, through the real adapters over real sockets | see the table below |
+| `npm run typecheck` (VulnPipe, after) | **0 errors** |
+| `npm test` (VulnPipe, after) | **529 passed** (25 files), 7.7 s |
+| the new file alone | **27 passed**, 1.2 s — no sleeping, no skip |
+| the new file against unmodified product files | **15 failed \| 8 passed** |
+| `npm run typecheck` / `npm test` / `npm run build` (console, untouched) | 0 errors, **2184 passed \| 1 skipped**, bundle **byte-identical** |
+| Mutation pass, 14 mutations | **14 killed.** Control green FIRST and LAST, both readings compared (27/27, same collected total); every mutation seen to change its file with its replacement count; a differing collected total reported as BROKEN, never as a survivor; restored from a working-tree copy, not the index |
+
+Measured through the real adapters over real loopback sockets, before → after
+(`requests` is how many times the server was dialled):
+
+| answer | before | req | after | req |
+|---|---|---|---|---|
+| 429 + `text/html` page | `SyntaxError: Unexpected token '<'` | 1 | `rate_limit`, retryable, names the page | 3 |
+| 429 + JSON error (**control**) | `rate_limit`, retryable | 3 | unchanged, byte-identical | 3 |
+| 401 + empty body | `SyntaxError: Unexpected end of JSON input` | 1 | `auth`, not retryable, `HTTP 401 — the body is empty` | 1 |
+| 502 + `text/html` page | `SyntaxError: Unexpected token '<'` | 1 | `unavailable`, retryable | 3 |
+| 200, body cut after the head | `TypeError: terminated` | 1 | `bad_output`, *cut before it could be read* | 1 |
+| 200 + literal `null` | `TypeError: Cannot read properties of null` | 1 | `bad_output`, *JSON but not an object* | 1 |
+| 200 + HTML (anthropic) | `Cannot read properties of undefined (reading 'filter')` | 1 | `bad_output`, quotes the page | 1 |
+| 200 + empty (anthropic) | `Unexpected end of JSON input` | 1 | `bad_output`, names Anthropic | 1 |
+
+| Mutation | Result |
+|---|---|
+| CONTROL (unmutated), first AND last | GREEN both times (27/27, same total) |
+| M1 ollama reads the body with `response.json()` again | RED (4) |
+| M2 openai-compatible reads it with `response.json()` again | RED (6) |
+| M3 gemini reads it with `response.json()` again | RED (3) |
+| M4 a 200 with an unreadable body falls through to `Réponse vide` | RED (2) |
+| M5 a body that could not be READ is reported as an empty one | RED (1) |
+| M6 a body parsing to `null`/`42`/`"hi"` is handed back as the answer | RED (5) |
+| M7 the status speaks but what arrived instead is not named | RED (2) |
+| M8 the quoted body is neither flattened nor clipped | RED (1) |
+| M9 gemini loses its `retry` option again | RED (2) |
+| M10 anthropic hands the SDK's parser error straight on | RED (1) |
+| M11 anthropic drops the shape guard | RED (1) |
+| M12 anthropic checks the shape AFTER reading `stop_reason` off it | RED (1) |
+| M13 a fifth `LlmClient` appears and nothing drives it | RED (1) |
+| M14 the derivation walk finds nothing at all | RED (2) |
+
+Probes deleted (five under `VulnPipe/scripts/`), `git status` clean of them.
+
 ## 2026-12-08 — Tuesday · Security
 
 **Subject**: **X2.3 — a value the sender chose, written into the sentence this

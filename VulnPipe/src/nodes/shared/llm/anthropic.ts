@@ -30,6 +30,7 @@ import {
   fetchNoRedirect,
   LlmError,
   parseJsonOutput,
+  quoteBody,
   withRetry,
   type EffortLevel,
   type RetryOptions,
@@ -139,6 +140,30 @@ export class AnthropicClient implements LlmClient {
         // `temperature` volontairement ABSENT : 400 sur les modèles récents.
       } as Anthropic.MessageCreateParamsNonStreaming);
 
+      // THE SHAPE YOU CAST TO IS A CLAIM, NOT A FACT, and it is checked
+      // BEFORE any field is read off it. Once the status is a success the SDK
+      // hands back whatever the far end sent, so a gateway or captive portal
+      // answering 200 with an HTML page makes `message.content` undefined and
+      // a body of literal `null` makes `message` itself null. Both then
+      // reached a scan report as V8's own « Cannot read properties of … »,
+      // naming neither Anthropic nor the fact that a call was made. Measured
+      // on a real socket against SDK 0.117.1.
+      //
+      // It sits above the `stop_reason` read below, and the first version did
+      // not: that read is a field access too, so on a null answer it threw
+      // before the guard — the defect this guard exists to remove, rebuilt
+      // one line above it. A test caught it.
+      const envelope = message as unknown as { content?: unknown } | null;
+      if (!envelope || typeof envelope !== 'object' || !Array.isArray(envelope.content)) {
+        throw new LlmError(
+          'anthropic',
+          'bad_output',
+          'Anthropic answered a success status and the answer is not a message: '
+            + quoteBody(typeof message === 'string' ? message : JSON.stringify(message)),
+          true
+        );
+      }
+
       if (message.stop_reason === 'refusal') {
         throw new LlmError(
           'anthropic',
@@ -198,6 +223,21 @@ export class AnthropicClient implements LlmClient {
       }
       if (error instanceof Anthropic.APIConnectionError) {
         throw new LlmError('anthropic', 'unavailable', 'API Anthropic injoignable.', true);
+      }
+      // THE PARSER IS NOT THE DIAGNOSTICIAN. The SDK reads the body itself,
+      // and only once the status is a success — a refusal is raised as one of
+      // the typed errors above, measured — so an empty or non-JSON body on a
+      // 200 surfaces here as the parser's own `SyntaxError` « Unexpected end
+      // of JSON input »: a sentence about JSON syntax, naming neither
+      // Anthropic nor the fact that a call was made and answered. This is a
+      // TYPE check and not a comparison of strings, which this file refuses.
+      if (error instanceof SyntaxError) {
+        throw new LlmError(
+          'anthropic',
+          'bad_output',
+          'Anthropic answered a success status and its body could not be read as JSON.',
+          true
+        );
       }
       if (error instanceof Anthropic.APIError) {
         throw new LlmError(

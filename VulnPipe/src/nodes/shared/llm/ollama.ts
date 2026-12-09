@@ -29,6 +29,7 @@ import {
   fetchNoRedirect,
   LlmError,
   parseJsonOutput,
+  readProviderBody,
   withRetry,
   type LlmClient,
   type LlmRequest,
@@ -120,13 +121,29 @@ export class OllamaClient implements LlmClient {
       );
     }
 
-    const json = (await response.json()) as OllamaResponseBody;
+    // NOT `response.json()`: a refusal whose body is not JSON would throw a
+    // SyntaxError about JSON syntax here, before the status below has had a
+    // chance to classify it — and `withRetry` only retries an `LlmError`, so
+    // the retry would go with it. See `readProviderBody` for the measurements.
+    const { json, unreadable } = await readProviderBody<OllamaResponseBody>(response);
 
     if (json.error || !response.ok) {
       throw new LlmError(
         'ollama',
         response.status === 404 ? 'unknown' : 'unavailable',
-        `Ollama ${response.status} : ${json.error ?? 'erreur inconnue'}`,
+        `Ollama ${response.status} : ${json.error ?? unreadable ?? 'erreur inconnue'}`,
+        true
+      );
+    }
+
+    // The status says the call worked, so a body we could not read is an
+    // ANSWER that is unusable. `Réponse vide` below is true of a JSON answer
+    // carrying no content and of nothing else.
+    if (unreadable !== null) {
+      throw new LlmError(
+        'ollama',
+        'bad_output',
+        `Ollama answered HTTP ${response.status} and ${unreadable}`,
         true
       );
     }
