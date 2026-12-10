@@ -4,6 +4,230 @@
 written in this repository is English. The French entries below are kept as
 they were — they are memory about live code, and rewriting them would lose it.*
 
+## 2026-12-10 — Thursday · Bugs and technical debt
+
+**Subject**: **five transport faults, one sentence — and the adapter that lost
+the most never printed `fetch failed` at all.** Node's `fetch` rejects every
+transport failure with the identical `TypeError: "fetch failed"` and keeps the
+reason one level down in `err.cause`. The console closed that in
+`describeFetchError` and carried it to four screens; VulnPipe's four model
+adapters had none of it, and the paid one had replaced the whole chain with
+*« API Anthropic injoignable. »*, a sentence naming nothing.
+
+**Result**: PR opened on `claude/sleepy-volta-piqx0u`. Five VulnPipe product
+files (`types.ts` + the four adapters), one new test file
+(`src/nodes/shared/llm/transport-error.test.ts`, **38 claims, 28 red against
+the pre-fix call sites**), one stale comment corrected in `redirect.test.ts`,
+plus `ROADMAP.md` (§ 7 entry closed, four residues named), `CLAUDE.md` (one
+traps row, the VulnPipe suite count) and this journal. VulnPipe **529 → 567**.
+The console was **not touched** and was run anyway: 2184 passed | 1 skipped, 0
+typecheck errors, and the built bundle **byte-identical** (`index-HZZCdabv.js`
+447.96 kB, `index-D4ar0pPm.css` 57.91 kB — the 12-09 baseline's hashes).
+
+**Note on the branch name.** `NIGHTLY.md` § 5 asks for
+`claude/nightly-YYYY-MM-DD-subject`; this session was handed
+`claude/sleepy-volta-piqx0u` with an instruction not to push anywhere else, as
+every session since 09-12 was. The `claude/` prefix — the part NIGHTLY.md calls
+mandatory — holds either way. **Ninety-second entry saying so**; it is a line
+in the routine's configuration, not a thing a night can fix.
+
+**Why this subject, and what I tried first.** The calendar rule did not
+preempt: the baseline at `3ac97b1` (= `origin/main`), after `npm ci` on both
+halves, was typecheck **0 errors**, console **2184 passed | 1 skipped**,
+VulnPipe **529 passed**, a clean build and **no PR open**. The 12-06 Sunday
+recommended, in order, (1) the relay deadline, saying it *« should preempt
+whatever else a Thursday fancies »*. I spent the first part of the night on it
+and did **not** take it — see the two measurements below, which are the useful
+part of that detour. What I took instead is the residue 12-09 named as *« a
+subject of its own »*, which is a Thursday item by construction: named debt, a
+demonstrable wrong sentence, no policy number anywhere in it.
+
+**What I learned that is written nowhere else.**
+
+1. **The relay's missing deadline cannot be closed by an INACTIVITY timeout,
+   and that is new.** `request.setTimeout` fires on socket silence, which is
+   exactly what separates "the service is dead" from the three hang shapes —
+   except that it is also what a legitimately quiet SSE stream looks like. I
+   read `orchestration/webhook.ts`'s `/runs/:id/events` to see whether the
+   protocol has its own liveness signal: **it has none**. It replays history,
+   then either ends or subscribes, and between two scan events it writes
+   nothing at all — no `: ping`, no comment frame, `setInterval` appears once
+   in that file and it is the estimate sweeper. So there is no derived number
+   available, and § 7's verdict (*a policy number somebody has to choose
+   against their own repositories*) stands for the fourth Sunday and the third
+   Thursday. **A future night should not re-derive this**: the options are a
+   number a human picks, or adding heartbeats to the SSE contract, which is a
+   product change to the other half.
+2. **The relay's client-abort teardown is sound, measured, on all three
+   shapes.** This was my hypothesis for a number-free slice of the same
+   subject and it is wrong — worth recording so nobody else spends the hour.
+   Driven in-process with `uncaughtException`/`unhandledRejection` listeners
+   and the upstream watching its own request: a client that aborts **before the
+   head arrives**, **mid event stream**, and **while POSTing a body the service
+   never reads** all end with *« service: request closed (aborted=true) »* and
+   **no uncaught error**. `res.on('close') → forwarded.destroy()` really does
+   tell the service to stop, and `forwarded.destroy()` with no argument emits
+   no `'error'`, so the 503 handler is never reached on a dead `res`.
+3. **The grep that finds this family is not `fetch failed`.** The adapter that
+   lost the most never printed those two words: the SDK had already replaced
+   them with `"Connection error."` before the catch ran. So the sweep is *which
+   modules read a message off an error they did not raise* — `outbound-cap.test.ts`
+   already names the eight console modules that read a response, and the same
+   question asked of this directory returns all four adapters.
+4. **`APIConnectionTimeoutError` EXTENDS `APIConnectionError`** (measured, SDK
+   1.32.1), so the generic branch caught it and a host that accepted the
+   connection and did not answer in time was reported as one that *could not be
+   reached*. The sibling branch, same `catch`, one line down. *Grep for the
+   neighbours of the line you are fixing* — twice in this directory in two
+   nights.
+5. **`describeFetchError(error)` on the SDK's wrapper returns `fetch failed`.**
+   The chain is three deep: `APIConnectionError` → `.cause` the `TypeError` →
+   `.cause` the coded `Error`. The wrapper's own cause carries no `code`, so the
+   function falls to the cause-message branch and hands back the two words it
+   exists to replace. It must be passed `error.cause`. M8 pins it, red on six
+   claims.
+6. **`APIConnectionTimeoutError` carries NO cause at all**, and its own message
+   is `"Request timed out."` — so there is nothing to recover there and the
+   sentence is ours.
+7. **The SDK's default request timeout is TEN MINUTES**, which is how my first
+   probe came to run for over 300 s. That is also why the deadline branch was
+   wrong: nothing could drive it. `AnthropicOptions` now takes `timeoutMs` as a
+   pass-through, on the same terms as `maxRetries`, and the claim costs 153 ms.
+   Third instance of *a testability affordance present on three adapters out of
+   four*.
+8. **Measured cause codes on Node 22.23.5**, since the console's table dates
+   from 22.22.2: refused `ECONNREFUSED`; unresolvable `ENOTFOUND`; peer hangs
+   up `UND_ERR_SOCKET` / *other side closed*; a port the specification blocks
+   → `cause.message: "bad port"` and **no code at all**; `https` on a plain
+   listener → `ERR_SSL_WRONG_VERSION_NUMBER` with a `cause.message` of 150
+   characters of **OpenSSL C file paths** (hence: name the code, do not quote
+   that message); our deadline → `DOMException`, name `TimeoutError`, no cause;
+   an abort → name `AbortError`, no cause.
+9. **A test that abandons a socket pays its server's linger at teardown.** The
+   deadline claims leave a connection open at a server that will never answer,
+   and `server.close()` waits for it: **4,004 ms per teardown**, 16.5 s of the
+   file's first 17.8 s. `closeAllConnections()` first → **1.75 s**. The fault
+   is not in the product and no assertion claims it — a timing claim is the
+   flaky kind this project removed once — so it is a comment carrying its
+   measurement.
+10. **My own mutation M16 was BROKEN, not surviving, and the harness said so.**
+    Removing `OllamaClient` from `DRIVEN` deletes six parameterised tests, so
+    the collected total fell 38 → 32; the harness refuses a differing total
+    rather than reporting a survivor (the 12-?? lesson, now enforced in code).
+    Rewritten two ways that keep the total: a fifth exported adapter appears in
+    the directory (red), and the sweep's corpus skips a file so a real adapter
+    goes unseen (red on the floor).
+11. **A cross-package claim is affordable as TEXT and not as an import.**
+    `dashboard/` has its own tsconfig; pulling a console module into this type
+    graph to compare two string tables would be a coupling nobody asked for.
+    Read as text, with a floor on the overlap and the codes compared in both
+    directions. `src/lockfile.test.ts` already reads `../../dashboard/`.
+
+**Do not redo.**
+
+- **Do not put an inactivity deadline on the analysis relay.** Learning 1: the
+  SSE stream has no heartbeat, so it cannot be told from a dead service.
+- **Do not re-investigate the relay's client-abort path.** Learning 2: measured
+  sound on all three shapes.
+- **Do not grep for `fetch failed` to find a lost cause.** Learning 3.
+- **Do not hand the SDK's `APIConnectionError` to `describeFetchError`.**
+  Learning 5; it answers with the two words you were trying to remove.
+- **Do not unify the four adapters' sentence SHAPES.** Ollama names its base
+  URL and offers `ollama serve` because it is a local server an operator
+  starts; the three keyed ones do not. Collapsing them would be a refactor
+  around the fix.
+- **Do not assert the teardown timing.** Learning 9.
+- **Do not translate the rest of `VulnPipe/src`'s French literals here.** Only
+  the strings this change rewrote were translated; the ~180 others are their
+  own standing lead, and a franglais sentence (an English fragment inside a
+  French wrapper) is the defect `english-only.test.ts` names.
+- **Do not import a console module from a VulnPipe test.** Learning 11.
+
+**Found and NOT fixed, with why.**
+
+- **No cap on a provider's response body**, at an operator-configured base URL
+  — the mirror of `readCapped`, carried over from 12-09 untouched. § 7.
+- **`claude-subscription.ts` forwards a raw message too** (`Claude Code
+  injoignable : …`). Deliberately out of scope and now stated in § 7: it spawns
+  the agent SDK over the person's own session, so there is no address and no
+  `fetch` — the same reason `provider-body.test.ts` exempts it.
+- **`orchestration/webhook.ts` imports `LlmError` and references it nowhere
+  else.** Still one dead line.
+- **A wrong SHAPE is still `fallback_api_unavailable`** on the console side,
+  and `AnthropicOptions` still has no production deadline (the SDK's ten
+  minutes governs a scan's paid call). Both named in § 7 rather than taken.
+- **Standing leads, re-checked tonight and unchanged**: the relay deadline (now
+  with learnings 1 and 2 attached — still a human's number); `alert_id`
+  unconstrained at the door; `http_status` left `null` on the Lookup tab's size
+  refusal; the arbiter's own answer spread in unvalidated; `secretMatches`'s
+  comment claiming a digest it does not compute (read tonight: the code burns
+  an equal-length compare instead, so the comment describes a mechanism that is
+  not there); `connectionString(false)` with no caller; `finding_id` travelling
+  unfenced; `css-reachability.test.ts`'s type-import over-report; the two
+  n8n-era root directories; both services still `listen(PORT)` with no host;
+  `.soc-warn-note` as a `<span>` on one Settings field; `var(--accent)` as text
+  failing WCAG 1.4.3 on three themes; the French comments under
+  `server/engine/`; `VulnPipe/src`'s ~180 flagged literals; the two timestamps
+  `routes/rules.ts` composes and the INSERT discards; the two `COPY` buttons
+  wanting `aria-labelledby`; Settings → Assistant's two `SAVE` buttons;
+  `connectStdio` with no caller.
+
+**Verified** (Node 22.23.5, npm 10.9.9, vitest 4.1.12, VulnPipe TypeScript
+7.0.2 / console 5.9.3, `@anthropic-ai/sdk` 1.32.1; every command run and its
+output read):
+
+| Command | Result |
+|---|---|
+| baseline (console) typecheck / test / build | **0 errors**, **2184 passed \| 1 skipped** (146 files), clean |
+| baseline (VulnPipe) typecheck / test | **0 errors**, **529 passed** (25 files) |
+| the hole, four adapters × six faults over real sockets | see the table below |
+| relay: three client-abort shapes, in-process | service told to stop on all three, **no uncaught error** |
+| relay: `/runs/:id/events` read for a heartbeat | **none** — no `: ping`, no comment frame |
+| `npm run typecheck` (VulnPipe, after) | **0 errors** |
+| `npm test` (VulnPipe, after) | **567 passed** (26 files), 10.2 s |
+| the new file alone | **38 passed**, **1.75 s** (17.81 s before `closeAllConnections`) |
+| the new file against the pre-fix call sites | **28 failed \| 10 passed** |
+| `npm run typecheck` / `npm test` / `npm run build` (console, untouched) | 0 errors, **2184 passed \| 1 skipped**, bundle **byte-identical** |
+| Mutation pass, 18 mutations | **18 killed, 0 survived.** Control green FIRST and LAST, both readings compared (38/38, same collected total); every edit seen to apply with its replacement count; a differing collected total reported BROKEN, never as a survivor; restored from a working-tree copy, not the index |
+
+Four adapters × six transport faults, before → after. Every row is
+`unavailable`, retryable, before AND after — naming a cause is not deciding
+what it means:
+
+| fault | before (all four) | after |
+|---|---|---|
+| refused port | `fetch failed` ×3, `API Anthropic injoignable.` | *connection refused — nothing is listening at that address (ECONNREFUSED)* |
+| unresolvable name | identical to the row above | *the host cannot be found — check the domain name (ENOTFOUND)* |
+| peer hangs up | identical to the row above | *the other end closed the connection before answering (UND_ERR_SOCKET)* |
+| blocked port | identical to the row above | *bad port* |
+| `https` on a plain listener | identical to the row above | *the other end did not answer TLS — is the address really https (ERR_SSL_WRONG_VERSION_NUMBER)* |
+| our deadline expires | *aborted due to timeout* ×3 (+ Ollama's `ollama serve` question), `API Anthropic injoignable.` | *the host did not answer before the deadline expired* |
+| **distinct sentences** | **1 per adapter** (2 for the three non-SDK ones) | **6 per adapter** |
+
+| Mutation | Result |
+|---|---|
+| CONTROL (unmutated), first AND last | GREEN both times (38/38, same total) |
+| M1 ollama reads `(error as Error).message` again | RED (5) |
+| M2 ollama asks `ollama serve` on every fault | RED (4) |
+| M3 ollama never offers `ollama serve` | RED (1) |
+| M4 openai-compatible reads the raw message again | RED (6) |
+| M5 gemini reads the raw message again | RED (6) |
+| M6 anthropic loses its deadline branch | RED (2) |
+| M7 anthropic's deadline branch sits AFTER the connection branch | RED (2) |
+| M8 anthropic describes the SDK wrapper instead of its cause | RED (6) |
+| M9 the primitive loses its deadline branch | RED (3) |
+| M10 a known code is named but never worded | RED (12) |
+| M11 a code with no sentence loses the code | RED (10) |
+| M12 a cause carrying words and no code is dropped | RED (1) |
+| M13 the outer message is forwarded even when it is `fetch failed` | RED (1) |
+| M14 this half rewords a code the console also words | RED (5) |
+| M15 the cross-half reader matches nothing (a broken ruler) | RED (1) |
+| M16 a fifth adapter appears in the directory and nothing drives it | RED (1) |
+| M17 an exemption outlives the class it names | RED (1) |
+| M18 the subtraction's corpus skips a file, so an adapter goes unseen | RED (1) |
+
+---
+
 ## 2026-12-09 — Wednesday · Tests and QA
 
 **Subject**: **the four model adapters put a JSON parser in charge of their own

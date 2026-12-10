@@ -26,6 +26,8 @@
  */
 
 import {
+  describeFetchError,
+  fetchErrorCode,
   fetchNoRedirect,
   LlmError,
   parseJsonOutput,
@@ -112,11 +114,21 @@ export class OllamaClient implements LlmClient {
       // See the note in `openai-compatible.ts`: a refused redirect explains
       // itself and must not be re-worded as a server that is not running.
       if (error instanceof LlmError) throw error;
-      // Serveur local arrêté ou tombé (fait n°3) — jamais un verdict.
+      // A local server that is stopped or has fallen over — never a verdict.
+      //
+      // THE QUESTION IS ASKED ONLY IN THE STATE THAT MAKES IT WORTH ASKING.
+      // `Est-il démarré (ollama serve) ?` used to end this sentence whatever
+      // had happened: a name that does not resolve, a peer that hung up, a
+      // TLS fault and our own deadline expiring all asked an operator to go
+      // and check a server that was, in four of those five cases, running.
+      // That is the rule this project states about `makeLlm` — a sentence
+      // must not be reachable from a state it does not describe.
+      const refused = fetchErrorCode(error) === 'ECONNREFUSED';
       throw new LlmError(
         'ollama',
         'unavailable',
-        `Serveur Ollama injoignable sur ${this.baseUrl} : ${(error as Error).message}. Est-il démarré (\`ollama serve\`) ?`,
+        `Ollama could not be called on ${this.baseUrl}: ${describeFetchError(error)}.`
+          + (refused ? ' Is it started (`ollama serve`)?' : ''),
         true
       );
     }

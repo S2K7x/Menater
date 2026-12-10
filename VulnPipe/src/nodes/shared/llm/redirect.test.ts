@@ -191,8 +191,10 @@ describe('a redirect never chooses the next address for a write', () => {
 
   it('the SDK does not re-word the refusal as a server it could not reach', async () => {
     // Without the cause unwrap this is `APIConnectionError: Connection error.`
-    // mapped to "API Anthropic injoignable." — a sentence about a call that
-    // never got an answer, printed over one that did.
+    // mapped to "Call to Anthropic could not be made: …" — a sentence about a
+    // call that never got an answer, printed over one that did. (That branch
+    // now describes the SDK's cause instead of naming nothing; the refusal
+    // still has to arrive before it, which is what this asserts.)
     const target = await decoy();
     const base = await redirector(target.url, 307);
     process.env.ANTHROPIC_BASE_URL = base;

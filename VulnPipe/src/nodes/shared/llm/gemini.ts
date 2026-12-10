@@ -29,6 +29,7 @@
  */
 
 import {
+  describeFetchError,
   fetchNoRedirect,
   LlmError,
   parseJsonOutput,
@@ -149,10 +150,12 @@ export class GeminiClient implements LlmClient {
       // See the note in `openai-compatible.ts`: a refused redirect explains
       // itself and must not be re-worded as a call that could not be made.
       if (error instanceof LlmError) throw error;
+      // And one that does not explain itself is made to: `fetch` rejects every
+      // transport fault with the same two words. See `describeFetchError`.
       throw new LlmError(
         'gemini',
         'unavailable',
-        `Appel Gemini impossible : ${(error as Error).message}`,
+        `Call to Gemini could not be made: ${describeFetchError(error)}.`,
         true
       );
     }

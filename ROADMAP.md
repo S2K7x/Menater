@@ -2827,6 +2827,95 @@ holds the door on irreversible actions.
 
 ## 7. Known technical debt
 
+### ~~Five transport faults, one sentence: the half that reads code somebody else wrote had no `describeFetchError`~~ — closed 2026-12-10
+
+The residue the 12-09 entry named, and the measurement made it bigger than the
+note did.
+
+Node's `fetch` rejects EVERY transport fault with the identical
+`TypeError: "fetch failed"` and keeps the reason one level down in `err.cause`.
+All four adapters read `(error as Error).message`. Measured on Node 22.23.5
+over real loopback sockets — five faults with five different remedies, and the
+number of DISTINCT sentences each adapter produced for them:
+
+| adapter | sentences | what the operator read |
+|---|---|---|
+| `OllamaClient` | **1** | `Serveur Ollama injoignable sur <url> : fetch failed. Est-il démarré (…) ?` |
+| `OpenAiCompatibleClient` | **1** | `Appel openrouter impossible : fetch failed` |
+| `GeminiClient` | **1** | `Appel Gemini impossible : fetch failed` |
+| `AnthropicClient` | **1** | `API Anthropic injoignable.` |
+
+**The paid adapter is the worst of the four and it is not a `fetch failed`
+case**, which is why a sweep for those two words would have missed it. The SDK
+wraps whatever its transport threw into `APIConnectionError` — message
+`"Connection error."`, `.cause` the `TypeError`, cause of THAT the coded
+`Error` — and the catch replaced all of it with one sentence naming nothing.
+So the reason was not lost at the point it was read; it was lost at the point
+it was re-worded, and `describeFetchError(error.cause)` is the whole fix there.
+A mutation that describes the wrapper instead of its cause is red on six
+claims.
+
+**Two sentences were reachable from states they do not describe**, which is the
+`makeLlm` rule this project already states:
+
+- `APIConnectionTimeoutError` **extends** `APIConnectionError`, so the branch
+  below caught it: a host that accepted the connection and did not answer in
+  time was reported as one that *could not be reached*. The sibling branch, in
+  the same `catch`, one line down — *grep for the neighbours of the line you
+  are fixing*, a second time in this directory in two nights.
+- Ollama's `Est-il démarré (\`ollama serve\`) ?` was asked on all five faults.
+  On four of them the server was running. The question is now asked on
+  `ECONNREFUSED` alone, which is the one state it describes, and both
+  directions are claimed (it is offered when nothing is listening, M3; it is
+  not offered on the other three, M2).
+
+After, on all four adapters: **six faults, six distinct sentences**, and
+retryability is byte-identical to before (`unavailable`, retryable, every
+row) — naming a cause is not deciding what it means.
+
+**The vocabulary is the console's, and now it is checked rather than copied.**
+`dashboard/server/http.ts` reached this conclusion first and its sentences are
+the ones an operator has already read on four console screens. Two halves
+wording ONE refusal two ways is the thing the primitive exists to prevent, so
+`transport-error.test.ts` reads both tables as TEXT and refuses any code they
+word differently — in both directions, with a floor on the overlap so a regex
+that matched nothing cannot agree with everything (M14 rewords one code and is
+red; M15 blinds the reader and is red). Separate packages, so there is no
+module both halves could import; `src/lockfile.test.ts` already reads across
+the halves this way. Coverage may differ: `ERR_SSL_WRONG_VERSION_NUMBER` is
+this half's own addition, measured, because a base URL is operator-typed on
+every adapter here including at a local model server that speaks plain HTTP.
+
+**One affordance was added and it is the `GeminiOptions` lesson again.**
+`AnthropicOptions` had no `timeoutMs`: the other three take one and hand it to
+`AbortSignal.timeout`, this one left the deadline to the SDK, whose default is
+**ten minutes**. So the branch that reports an expired deadline could not be
+driven by a test at all, which is measurably why it was wrong. Pass-through
+only, absent leaves the SDK's default untouched. Measured: 153 ms with it.
+
+**And a test that abandons a socket pays its server's linger at teardown.**
+The deadline claims leave an open connection at a server that will never
+answer, and `server.close()` waits for it: **4,004 ms per teardown, 16.5 s of
+the file's first 17.8 s**. `closeAllConnections()` first takes the file to
+**1.75 s**. It is stated in a comment with its measurement and NOT claimed by
+an assertion — a timing assertion is the flaky kind this project removed once.
+
+**What stays open**, named rather than half-closed:
+
+- **No cap on a provider's response body** — unchanged, and still the mirror of
+  `readCapped`. `describeFetchError` does not touch it.
+- **The four new sentences are English beside French neighbours.** Only the
+  strings this change rewrites were translated; `VulnPipe/src`'s ~180 French
+  literals remain the standing lead that covers the rest. One stale quotation
+  went with them: `redirect.test.ts`'s comment quoted *« API Anthropic
+  injoignable. »*, a string that no longer exists.
+- **`claude-subscription.ts` forwards a raw message too** (`Claude Code
+  injoignable : …`). It is deliberately out of scope: it spawns the agent SDK
+  over the person's own session, so there is no address and no `fetch` — the
+  reason `provider-body.test.ts` exempts it as well.
+- **`orchestration/webhook.ts` still imports `LlmError` and references it
+  nowhere else.** One dead line, carried over from 12-09's list.
+
 ### ~~The four model adapters put a JSON parser in charge of their own error message~~ — closed 2026-12-09
 
 The failure path of the one call this half pays for, and it had no coverage at
@@ -2920,14 +3009,10 @@ primitive that will eventually be forgotten.*
 
 **What stays open**, measured or named rather than half-closed:
 
-- **This half has no `describeFetchError`.** The catch around `fetchNoRedirect`
-  is where a call that could not be MADE lands, and it forwards
-  `(error as Error).message`: measured, `fetch failed` for a refused port, an
-  unresolvable name, a firewall and an expired certificate alike — the exact
-  defect the console closed with `describeFetchError` and carried to four
-  screens. Worse on Ollama, whose sentence ends *« Est-il démarré
-  (`ollama serve`) ? »*: a socket that dies after a 200 took that branch in
-  one probe, so the question is about a state that did not occur.
+- ~~**This half has no `describeFetchError`.**~~ Closed 2026-12-10; the entry
+  below has the measurements. It was worse than this note said: the paid
+  adapter never read `fetch failed` at all, because the SDK had already
+  replaced it with a sentence of its own naming nothing.
 - **No cap on a provider's response body.** `readProviderBody` reads it whole,
   and the base URL is operator-configured on every adapter. The console's
   `readCapped` points the same rule OUTWARD at a polled source and

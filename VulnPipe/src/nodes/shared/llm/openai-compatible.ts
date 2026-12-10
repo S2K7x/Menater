@@ -34,6 +34,7 @@
 
 import {
   CACHE_MIN_SYSTEM_CHARS,
+  describeFetchError,
   fetchNoRedirect,
   LlmError,
   parseJsonOutput,
@@ -173,13 +174,19 @@ export class OpenAiCompatibleClient implements LlmClient {
     } catch (error) {
       // An error that already explains itself passes through untouched. This
       // catch is for a call that could not be MADE; a refused redirect is an
-      // answer, and wording it "impossible" would be a sentence reachable from
-      // a state it does not describe — and would mark it retryable.
+      // answer, and wording it "could not be made" would be a sentence
+      // reachable from a state it does not describe — and would mark it
+      // retryable.
       if (error instanceof LlmError) throw error;
+      // AND ONE THAT DOES NOT EXPLAIN ITSELF IS MADE TO. `fetch` rejects every
+      // transport fault with the identical `TypeError: "fetch failed"` and
+      // keeps the reason in `err.cause` — so a typo in the base URL, a
+      // firewall and a deadline expiring all read the same here. See
+      // `describeFetchError`.
       throw new LlmError(
         this.provider,
         'unavailable',
-        `Appel ${this.provider} impossible : ${(error as Error).message}`,
+        `Call to ${this.provider} could not be made: ${describeFetchError(error)}.`,
         true
       );
     }
