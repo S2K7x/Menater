@@ -27,6 +27,7 @@ import Anthropic from '@anthropic-ai/sdk';
 
 import {
   cacheableSystem,
+  describeFetchError,
   fetchNoRedirect,
   LlmError,
   parseJsonOutput,
@@ -66,6 +67,21 @@ export interface AnthropicOptions {
    * SDK's own default untouched, so production behaviour is unchanged.
    */
   maxRetries?: number;
+  /**
+   * The SDK's request deadline, on the same terms as the two above.
+   *
+   * The other three adapters take `timeoutMs` and pass it to
+   * `AbortSignal.timeout`; this one leaves the deadline to the SDK, whose
+   * default is TEN MINUTES — so the branch that reports an expired deadline
+   * could not be driven by a test at all, which is measurably why it was
+   * reporting a timeout as a host it could not reach. Measured: 153 ms with
+   * this set. Absent leaves the SDK's default untouched, so production
+   * behaviour is unchanged.
+   *
+   * (A testability affordance present on three adapters out of four is the
+   * `GeminiOptions` lesson this directory has already paid for once.)
+   */
+  timeoutMs?: number;
 }
 
 export class AnthropicClient implements LlmClient {
@@ -89,6 +105,7 @@ export class AnthropicClient implements LlmClient {
       fetch: (url: string | URL | Request, init?: RequestInit) =>
         fetchNoRedirect('anthropic', String(url), init ?? {}),
       ...(options.maxRetries === undefined ? {} : { maxRetries: options.maxRetries }),
+      ...(options.timeoutMs === undefined ? {} : { timeout: options.timeoutMs }),
     };
     // Le SDK résout aussi ANTHROPIC_API_KEY / profil `ant auth login` seul.
     this.client = options.apiKey
@@ -221,8 +238,35 @@ export class AnthropicClient implements LlmClient {
       if (error instanceof Anthropic.APIConnectionError && error.cause instanceof LlmError) {
         throw error.cause;
       }
+      // AND ITS OWN DEADLINE IS NOT A HOST IT COULD NOT REACH.
+      // `APIConnectionTimeoutError` EXTENDS `APIConnectionError`, so the
+      // branch below caught it and reported a host that accepted the
+      // connection and did not answer in time as one that could not be
+      // reached — sending an operator to check an address, a firewall and
+      // whether the service is up. Measured: this one carries NO cause at
+      // all, so `describeFetchError` has nothing to recover and the sentence
+      // is ours. The deadline is the SDK's (ten minutes unless `timeoutMs`
+      // sets it), which is why it does not name a number.
+      if (error instanceof Anthropic.APIConnectionTimeoutError) {
+        throw new LlmError(
+          'anthropic',
+          'unavailable',
+          'Anthropic did not answer before the deadline expired.',
+          true
+        );
+      }
       if (error instanceof Anthropic.APIConnectionError) {
-        throw new LlmError('anthropic', 'unavailable', 'API Anthropic injoignable.', true);
+        // `"Connection error."` is the SDK's sentence for a refused port, a
+        // name that does not resolve, a firewall and a TLS fault alike.
+        // Measured: `.cause` is the `TypeError` from `fetch`, whose own cause
+        // carries the code — so the reason is recovered rather than replaced
+        // by a sentence of ours that names nothing.
+        throw new LlmError(
+          'anthropic',
+          'unavailable',
+          `Call to Anthropic could not be made: ${describeFetchError(error.cause)}.`,
+          true
+        );
       }
       // THE PARSER IS NOT THE DIAGNOSTICIAN. The SDK reads the body itself,
       // and only once the status is a success — a refusal is raised as one of

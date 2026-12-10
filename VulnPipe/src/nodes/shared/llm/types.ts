@@ -208,6 +208,113 @@ export async function fetchNoRedirect(
 }
 
 /**
+ * The cause code behind a `fetch` rejection, or `null` when it carries none.
+ *
+ * One walk over `err.cause`, so a caller that needs to know WHICH fault it was
+ * does not re-type the lookup by hand. Only `describeFetchError` and the local
+ * provider's `ollama serve` hint need it.
+ */
+export function fetchErrorCode(err: unknown): string | null {
+  const cause = (err as { cause?: unknown } | undefined)?.cause as { code?: unknown } | undefined;
+  return typeof cause?.code === 'string' ? cause.code : null;
+}
+
+/**
+ * The code table, and it is the CONSOLE's table.
+ *
+ * `dashboard/server/http.ts` reached this conclusion first and its sentences
+ * are the ones an operator has already read on the Health tab, the Ingestion
+ * tab, Settings → MCP and the Lookup tab. The same refusal must not be
+ * described two different ways depending on which half of the product
+ * answered, so where both tables word a code they word it identically, and
+ * `transport-error.test.ts` compares them. Separate packages: there is no
+ * module both halves could import.
+ *
+ * `ERR_SSL_WRONG_VERSION_NUMBER` is this half's own addition, measured below.
+ * A base URL is operator-typed on every adapter here, including at a local
+ * model server that speaks plain HTTP, so `https://` in front of it is the
+ * ordinary mistake rather than a corner. A code one half has not met is
+ * coverage, not a disagreement.
+ */
+const EXPLAINED: Record<string, string> = {
+  ECONNREFUSED: 'connection refused — nothing is listening at that address',
+  ENOTFOUND: 'the host cannot be found — check the domain name',
+  EAI_AGAIN: 'the name could not be resolved — the DNS server did not answer',
+  EHOSTUNREACH: 'the host is unreachable from this machine',
+  ENETUNREACH: 'the network is unreachable from this machine',
+  ETIMEDOUT: 'the connection timed out — a firewall, or the host is switched off',
+  ECONNRESET: 'the connection was reset by the other end',
+  UND_ERR_SOCKET: 'the other end closed the connection before answering',
+  UND_ERR_CONNECT_TIMEOUT: 'the connection could not be established in time',
+  CERT_HAS_EXPIRED: 'the TLS certificate has expired',
+  DEPTH_ZERO_SELF_SIGNED_CERT: 'the TLS certificate is self-signed and not trusted here',
+  UNABLE_TO_VERIFY_LEAF_SIGNATURE: 'the TLS certificate could not be verified',
+  ERR_SSL_WRONG_VERSION_NUMBER: 'the other end did not answer TLS — is the address really https',
+  ERR_INVALID_URL: 'that is not a valid address',
+};
+
+/**
+ * Why a call could not be MADE, in words an operator can act on.
+ *
+ * ---------------------------------------------------------------------------
+ * WHY THIS EXISTS
+ *
+ * Node's `fetch` rejects every transport fault with the identical
+ * `TypeError: "fetch failed"`. The reason is one level down in `err.cause`,
+ * and all four adapters read `(error as Error).message` — so a hostname with a
+ * typo, a model server that is switched off, a firewall and an `https` base
+ * URL pointed at a plain-HTTP listener reached the scan report as those two
+ * words. It is the trap this project records for `pg` (an empty message,
+ * "an unreachable database became a failure with no cause") pointing the other
+ * way: this message is not empty, it is merely worthless.
+ *
+ * MEASURED, NOT ASSUMED. Against Node 22.23.5's `fetch`:
+ *
+ *   refused port   TypeError "fetch failed" → cause.code ECONNREFUSED
+ *   unknown host   → cause.code ENOTFOUND
+ *   peer hung up   → cause.code UND_ERR_SOCKET, cause.message "other side closed"
+ *   blocked port   → cause.message "bad port", and NO code at all
+ *   https on plain → cause.code ERR_SSL_WRONG_VERSION_NUMBER, and a
+ *                    cause.message of 150 characters of OpenSSL C file paths
+ *   deadline fired DOMException, name "TimeoutError", NO cause
+ *   aborted        DOMException, name "AbortError", NO cause
+ *
+ * The "bad port" line is why the code table alone is not enough: a cause can
+ * carry a message and no code, and falling through to "fetch failed" for it
+ * would rebuild the defect inside its own fix. The OpenSSL line is why the
+ * code is named and that message is not quoted.
+ *
+ * These sentences are not in a catalogue, for the reason the root `CLAUDE.md`
+ * gives for the engine's own strings: they are produced by infrastructure,
+ * they live where they are produced, and they are English.
+ */
+export function describeFetchError(err: unknown): string {
+  const e = err as { name?: string; message?: string } | undefined;
+
+  // Our own deadline fired — `AbortSignal.timeout` on three adapters, the
+  // SDK's on the fourth. The host accepted the connection, so nothing here
+  // may send somebody to check an address or whether a service is running.
+  if (e?.name === 'AbortError' || e?.name === 'TimeoutError') {
+    return 'the host did not answer before the deadline expired';
+  }
+
+  const code = fetchErrorCode(err);
+  if (code !== null) return `${EXPLAINED[code] ?? `the call failed with ${code}`} (${code})`;
+
+  // A cause with words but no code — "bad port" is the measured example.
+  const causeMessage =
+    ((err as { cause?: { message?: string } } | undefined)?.cause?.message ?? '').trim();
+  if (causeMessage !== '') return causeMessage;
+
+  // No cause at all. The outer message is still better than nothing, EXCEPT
+  // when it is the one word that started all this.
+  const own = (e?.message ?? '').trim();
+  if (own !== '' && own !== 'fetch failed') return own;
+
+  return `the call failed with no reason given (${(err as Error)?.constructor?.name ?? typeof err})`;
+}
+
+/**
  * Reads a provider's answer without putting a JSON parser in charge of the
  * diagnosis.
  *
