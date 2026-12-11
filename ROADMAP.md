@@ -2827,6 +2827,124 @@ holds the door on irreversible actions.
 
 ## 7. Known technical debt
 
+### ~~The indexer recompiled five constant tree-sitter patterns on every call~~ — closed 2026-12-11
+
+`runQuery` in `src/indexer/indexer.ts` read
+`new Query(TypeScript.typescript, source).matches(root)`. Nothing is wrong per
+call — the five patterns are module constants, so every compilation produced
+exactly the matcher the one before it had produced. The MULTIPLIER is the
+defect, the same shape as the service inventory being re-normalised inside the
+loop that searched it.
+
+**Measured first** (tree-sitter 0.21.1, tree-sitter-typescript 0.23.2, Node
+22.23.5, medians of 40 with the 40-call wall time checked beside each one, so a
+native-allocation artifact would show):
+
+| operation | cost |
+|---|---|
+| `new Query(...)` | **2,328 us** (CLASS) … **5,720 us** (MEMBER_CALL) |
+| `query.matches()` on a 474 B controller | 29–42 us |
+| `query.matches()` on an 18.9 kB file | 709–1,231 us |
+| `new Parser()` + `setLanguage` | 2.35 us — noise, left alone |
+
+So compiling is about **eighty times** the work it enables on a file of the
+size this product indexes. And the call count is not one per file: CLASS_QUERY
+runs once per file, METHOD_QUERY and INJECTED_PARAM_QUERY once per class,
+MEMBER_CALL_QUERY and FREE_CALL_QUERY once per handler. Counted by wrapping the
+constructor, the 474 B fixture controller bought **17 compilations** and one
+realistic controller (6 handlers, 2 classes) bought **39** — of at most FIVE
+distinct patterns.
+
+**End to end**, `buildRepoIndex`, one cold process per corpus:
+
+| corpus | files | routes | before | after | compilations |
+|---|---|---|---|---|---|
+| `VulnPipe/src` (real code) | 57 | 9 | **1,660 ms** (93.8 % inside `new Query`) | **108 ms** | 413 → 5 |
+| synthetic 10 files × 4 handlers | 10 | 40 | **1,193 ms** (97.1 %) | **42 ms** | 290 → 5 |
+| synthetic 50 files × 4 handlers | 50 | 200 | **6,403 ms** (97.1 %) | **81 ms** | 1,450 → 5 |
+| synthetic 100 files × 6 handlers | 100 | 600 | **16,549 ms** (97.4 %) | **162 ms** | 3,700 → 5 |
+
+This is the phase a person WAITS on: `prepareTarget` indexes once, before
+anything is billed, and the estimate they are waiting for is priced off that
+index — on the single thread that also serves the run's event stream. The
+VulnPipe suite went **8.33 s → 3.15 s** (medians of 3) with six more tests in
+it, which is time paid on every pull request.
+
+**Byte-identical output**, which is what makes it an optimisation rather than a
+change: 792,796 bytes of index JSON over 95 files (this repository's own `src`
+plus a 12-file synthetic NestJS corpus, 48 routes) compared before and after,
+`diff` clean.
+
+**A Map keyed on the pattern SOURCE, not five hoisted constants.** The key is
+the pattern text, so a changed pattern can never be served a matcher compiled
+from the old one — the rule this project states about a cache key that does not
+carry the code. It leaves the five call sites untouched, and covers the sixth
+pattern the day somebody writes one. The keys come from `queries.ts` and
+nowhere else, so the map is bounded by a compile-time constant and cannot grow
+with input.
+
+**Reuse was probed, not assumed** — and the first probe was vacuous, which is
+the lesson worth keeping: it ran on `indexer.ts`, which declares no class, so
+CLASS_QUERY matched nothing and the re-entrancy check passed over zero results.
+Re-run on a file that really has classes: 100 reuses of one compiled query
+return byte-identical captures; calling the SAME query object again while
+iterating its own results leaves that result array intact, because `matches()`
+returns a materialised Array and not a cursor; `didExceedMatchLimit()` is still
+false afterwards, with `matchLimit` at its default 4,294,967,295.
+
+**The one claim read off the source, and why.** A mutation keying the map on
+`source.length` survives every behavioural claim, and it is not an equivalent
+mutant: it is correct only because the five patterns happen to measure 104,
+125, 153, 111 and 68 characters. The day a sixth is written at one of those
+lengths, `runQuery` would serve it another pattern's matcher — a silently wrong
+index, i.e. routes and guards the detector never sees. `runQuery` is private
+and the two patterns of equal length are the ones that do not exist yet, so the
+key expression is read instead. Measured on that reader: its floor IS
+load-bearing (blinding it with the floor kept fails the test, removing the
+floor alone does not) and its comment strip is NOT (`indexer.ts` holds zero
+comment blocks naming the key expression today) — stated beside the line rather
+than implied, so nobody believes a test stands behind it.
+
+### A source file of 32,768 bytes or more is not indexed at all — found 2026-12-11
+
+Found while building the corpus for the entry above, and it is a coverage
+defect rather than a performance one, so it was deliberately not taken in the
+same night.
+
+`Parser.prototype.parse` in the tree-sitter 0.21.1 Node binding hands a string
+straight to the native `parse`, and the native side refuses one past 32 kB.
+Bisected on a synthetic source, Node 22.23.5:
+
+| bytes | result |
+|---|---|
+| 32,767 | parsed |
+| **32,768** | **throws `Invalid argument`** |
+| 47,598 | throws |
+| 47,598 with `{ bufferSize: 1024 * 1024 }` | parsed |
+
+The callback form the binding builds for strings throws identically, so the
+size is the native buffer and not the string. Two files of this repository are
+over the line (`orchestration/webhook.ts` 47,598 B and
+`orchestration/orchestration.test.ts` 44,151 B), and 24.7 kB is the next
+largest — so it is a limit real source files reach.
+
+What it costs: `buildRepoIndex` catches per file and `continue`s, so a file at
+or over 32 kB contributes **no class and no route**. Its routes are therefore
+never listed, never resolved and never analysed — *a route that was not
+analysed is not a healthy route* — and what says so is a **French** warning
+reading `Fichier ignoré (<path>) : Invalid argument`, which names neither the
+size nor the cause. `estimator.ts` carries **at most the first three** index
+warnings onto the estimate, so the fourth such file is not mentioned anywhere.
+
+Three reasons it is a subject of its own rather than a line in a Friday:
+`bufferSize` is a **policy number** somebody has to choose against a memory
+cost; raising it changes what is DETECTED, which is the same reason the ATT&CK
+prefix bound is a decision for a human; and the sentence needs rewriting in
+English to name the size, which is where the useful half of the fix is. The
+cheap half nobody has to decide: the warning could say *this file is 47 kB and
+the parser stops at 32 kB*, which turns an unexplained skip into something an
+operator can act on.
+
 ### ~~Five transport faults, one sentence: the half that reads code somebody else wrote had no `describeFetchError`~~ — closed 2026-12-10
 
 The residue the 12-09 entry named, and the measurement made it bigger than the

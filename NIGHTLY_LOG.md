@@ -4,6 +4,215 @@
 written in this repository is English. The French entries below are kept as
 they were — they are memory about live code, and rewriting them would lose it.*
 
+## 2026-12-11 — Friday · Performance and cost
+
+**Subject**: **the indexer compiled five constant tree-sitter patterns on
+every call, and compiling one costs about eighty times what running it does.**
+`runQuery` read `new Query(TypeScript.typescript, source).matches(root)`. The
+five patterns are module constants, so every compilation produced exactly the
+matcher the one before it had produced — nothing is wrong per call, the index
+was always right, and **no assertion about the output could ever see it**. The
+multiplier is the defect.
+
+**Result**: PR opened on `claude/sleepy-volta-2jboxp`. One product file
+(`VulnPipe/src/indexer/indexer.ts`, a 6-line memo keyed on the pattern source,
+plus the comment carrying the measurements), one new test file
+(`src/indexer/query-cache.test.ts`, **6 claims, 2 red against unmodified
+`main`** — *« expected 63 to be 5 »* and a warm pass that compiled 80 more),
+plus `ROADMAP.md` (one § 7 entry closed, one opened), `CLAUDE.md` (one traps
+row, the VulnPipe suite count) and this journal. VulnPipe **567 → 573**. The
+console was **not touched** and was run anyway: 0 typecheck errors, 2184 passed
+| 1 skipped, clean build, bundle hashes byte-identical to the baseline
+(`index-HZZCdabv.js` 447.96 kB, `index-D4ar0pPm.css` 57.91 kB).
+
+**Note on the branch name.** `NIGHTLY.md` § 5 asks for
+`claude/nightly-YYYY-MM-DD-subject`; this session was handed
+`claude/sleepy-volta-2jboxp` with an instruction not to push anywhere else, as
+every session since 09-12 was. The `claude/` prefix — the part NIGHTLY.md calls
+mandatory — holds either way. **Ninety-third entry saying so**; it is a line in
+the routine's configuration, not a thing a night can fix.
+
+**Why this subject, and what I measured first.** The calendar rule did not
+preempt: the baseline at `b80aaed` (= `origin/main`), after `npm ci` on both
+halves, was typecheck **0 errors**, console **2184 passed | 1 skipped**,
+VulnPipe **567 passed**, a clean build, **0 vulnerabilities on both halves**
+and **no PR open**. Six Fridays running have found § 7's Friday-shaped entries
+each refused by their own text, so I measured instead of picking, and
+deliberately looked where no Friday had: the **write** path and the **other
+half**. In order:
+
+1. **The engine's write path is not where the work is.** Profiled the real six
+   workflows through the real engine with the outside stubbed, 100 alerts:
+   **2.4 ms of deterministic CPU per alert** at a 1 kB log, 8.2 ms at 240 kB
+   (just under the request cap), against a chain that takes about sixteen
+   seconds. Nothing there is worth a night, and now it is written down.
+2. **Per-route payloads are in order.** Measured on the real server over a real
+   socket, no database (the fresh-clone state): the largest is
+   `GET /api/workflows` at **30,375 B raw / 6,753 gzipped**, of which
+   `node.params` is 37 % — and the Ingestion tab renders those params in a
+   `<pre>` for the selected node, so they are not fields returned for nothing.
+   Brotli is answered (6,112 B against gzip's 6,144 on the demo snapshot).
+3. **The browser polls once.** `setInterval` appears twice in `src/`, and one
+   of them is a clock. The poll is suspended on the Code tab.
+4. **The indexer had never been measured by anything** — and it was 93–98 %
+   compilation.
+
+**What I learned that is written nowhere else.**
+
+1. **`new Query()` is 2,328–5,720 us and `matches()` is 29–42 us** on a file of
+   the size this product indexes (medians of 40, tree-sitter 0.21.1 /
+   tree-sitter-typescript 0.23.2, Node 22.23.5). I checked the 40-call wall
+   time beside each median precisely because allocating thousands of native
+   objects could have inflated the number — it did not: 97–270 ms for 40 calls,
+   consistent with the medians. `new Parser()` + `setLanguage` is **2.35 us**,
+   i.e. noise, so the per-file parser construction was left alone.
+2. **The call count is per CLASS and per HANDLER, not per file.** CLASS_QUERY
+   once per file, METHOD_QUERY and INJECTED_PARAM_QUERY once per class,
+   MEMBER_CALL_QUERY and FREE_CALL_QUERY once per handler — so the 474 B
+   fixture controller bought **17 compilations** and `buildRepoIndex` over this
+   repository's own `src` bought **413**, of at most five distinct patterns.
+3. **The end-to-end numbers, one cold process per corpus**: `VulnPipe/src` (57
+   files) **1,660 → 108 ms**; 10 files × 4 handlers **1,193 → 42 ms**; 50 × 4
+   **6,403 → 81 ms**; 100 × 6 **16,549 → 162 ms**. The share spent inside
+   `new Query` before: 93.8 %, 97.1 %, 97.1 %, 97.4 %.
+4. **The suite was paying it too**: VulnPipe **8.33 s → 3.15 s** (medians of 3),
+   with six more tests in it. That is time on every pull request.
+5. **The output is byte-identical**, and that had to be proved rather than
+   argued: 792,796 bytes of index JSON over 95 files (this `src` plus a 12-file
+   synthetic NestJS corpus, 48 routes), dumped with the fix and with
+   `git stash`, `diff` clean. An optimisation that changes the answer is not
+   one.
+6. **My first reuse probe was VACUOUS and I nearly believed it.** It ran the
+   re-entrancy check on `indexer.ts`, which declares no class — so CLASS_QUERY
+   matched nothing, `outer[0]` was undefined and the check passed over zero
+   results. Re-run on a file that really has classes: 100 reuses give
+   byte-identical captures; calling the SAME query object again while iterating
+   its own results leaves that array intact, because `matches()` returns a
+   **materialised Array and not a cursor**; `didExceedMatchLimit()` is still
+   false, `matchLimit` is 4,294,967,295.
+7. **A mutation keying the map on `source.length` SURVIVES every behavioural
+   claim**, and it is not an equivalent mutant: it is correct only because the
+   five patterns measure 104, 125, 153, 111 and 68 characters. That is *a cache
+   key that does not carry the code* waiting for a sixth pattern. `runQuery` is
+   private and the two equal-length patterns are the ones that do not exist
+   yet, so the key expression is read off the source — the only claim in the
+   file that is not behavioural, and labelled as such.
+8. **Judging a test's own guards needs ONE mutation each.** My `T5` removed the
+   key reader's floor AND blinded the reader in one edit, which judges neither.
+   Split: blinding the reader with the floor kept is **KILLED**, removing the
+   floor alone **SURVIVES** — so the floor is load-bearing and the pair is
+   right. And the comment strip is **not** load-bearing: `indexer.ts` holds
+   **zero** comment blocks naming `COMPILED_QUERIES.get(`, measured, so it
+   changes nothing today. It is kept with that measurement written beside it,
+   because my first comment there justified it with a reason that was simply
+   false (it spoke about "this file's own prose" while the reader reads the
+   OTHER file).
+9. **`Parser.parse` throws `Invalid argument` at exactly 32,768 bytes.**
+   Bisected: 32,767 parses, 32,768 throws, and `{ bufferSize: 1024 * 1024 }`
+   parses a 47,598 B file. The callback form the binding builds for strings
+   throws identically, so it is the native buffer and not the string. **Two
+   files of this repository are over the line** and the next largest is 24.7 kB.
+   `buildRepoIndex` catches per file and `continue`s, so such a file
+   contributes no class and no route and is never analysed, under a French
+   warning reading `Fichier ignoré (…) : Invalid argument` — and `estimator.ts`
+   carries at most the first THREE index warnings, so a fourth such file is
+   mentioned nowhere. Found while building the corpus; **§ 7, not taken**, see
+   below.
+10. **The counting instrument works under vitest**, which was not obvious:
+    patch `createRequire(import.meta.url)('tree-sitter').Query` with a counting
+    subclass, then `await import('./indexer.ts')` dynamically, then restore the
+    constructor immediately. The native module is shared through Node's require
+    cache, so the patch reaches the indexer's own destructured binding and the
+    restore leaves no other test file looking at a patched constructor.
+11. **The cache is process-wide, so only the FIRST indexing in a process can
+    compile anything** — a cold-cache claim written inside the second `it()`
+    reads zero and passes over everything. My first draft did exactly that and
+    was red for the wrong reason. One cold pass at module scope, snapshotted.
+
+**Do not redo.**
+
+- **Do not profile the engine's write path again** for performance. Learning 1:
+  2.4 ms/alert at 1 kB, 8.2 ms at 240 kB, against a ~16 s chain.
+- **Do not look for fat in the console's route payloads.** Measured, learning 2:
+  the biggest is `/api/workflows` and every byte of it is rendered.
+- **Do not hoist the five queries into module constants** instead of the Map.
+  It compiles 18 ms at import even when nothing indexes, touches the five call
+  sites, and gives up the property that makes the Map safe — the key being the
+  pattern text.
+- **Do not key that cache on anything derived from the pattern** (length, first
+  line, a digest). Learning 7, and both mutations are now red.
+- **Do not trust a tree-sitter reuse probe run on a file with no classes.**
+  Learning 6.
+- **Do not assert the index timings in a test.** The claim is the number of
+  compilations; a timing assertion is the flaky kind this project removed once.
+- **Do not raise `bufferSize` as a one-line fix** without choosing the number
+  and rewriting the warning in English to name the size. Learning 9, and § 7
+  says why it is a subject of its own.
+
+**Found and NOT fixed, with why.**
+
+- **A source file ≥ 32,768 bytes is not indexed at all** — learning 9, now a
+  § 7 entry. It is a coverage defect, not a performance one: `bufferSize` is a
+  policy number with a memory cost, raising it changes what is DETECTED (the
+  same reason the ATT&CK prefix bound is a human's call), and the useful half
+  of the fix is the sentence. Carrying it tonight would have made the PR two
+  subjects.
+- **The console's triage call marks no cache breakpoint.** `03-AI-Decision`
+  sends a 6,011-byte invariant system block through OpenRouter and sets no
+  `cache_control`, while the assistant's `providers.ts` sets it for that same
+  endpoint (`explicitCache: true`) and VulnPipe's `cacheableSystem` refuses
+  only below a length threshold. The comment on `makeLlm` says the order "is
+  what makes it cacheable", which is true of the providers that cache a prefix
+  automatically and not of Anthropic through OpenRouter. **Deliberately not
+  taken**, and this is the useful half: the console makes ONE call per alert,
+  so the re-read depends on how closely alerts arrive, while the 1.25× write
+  premium is certain — VulnPipe earns its breakpoint because a scan fires forty
+  calls seconds apart. That is a policy decision about assumed volume, not a
+  night's, and it cannot be A/B'd from an environment with no key.
+- **Standing leads, re-checked tonight and unchanged**: the relay deadline
+  (still a human's number, with 12-10's two learnings attached); `alert_id`
+  unconstrained at the door; `http_status` left `null` on the Lookup tab's size
+  refusal; no cap on a provider's response body; a wrong SHAPE reported as
+  `fallback_api_unavailable`; `claude-subscription.ts` forwarding a raw
+  message; `orchestration/webhook.ts` importing `LlmError` for nothing;
+  `secretMatches`'s comment claiming a digest it does not compute;
+  `connectionString(false)` with no caller; `finding_id` travelling unfenced;
+  `css-reachability.test.ts`'s type-import over-report; the two n8n-era root
+  directories; both services still `listen(PORT)` with no host;
+  `.soc-warn-note` as a `<span>` on one Settings field; `var(--accent)` as text
+  failing WCAG 1.4.3 on three themes; the French comments under
+  `server/engine/`; `VulnPipe/src`'s ~180 flagged literals; the two timestamps
+  `routes/rules.ts` composes and the INSERT discards; the two `COPY` buttons
+  wanting `aria-labelledby`; Settings → Assistant's two `SAVE` buttons;
+  `connectStdio` with no caller.
+
+**Verified** (Node 22.23.5, npm 10.9.9, vitest 4.1.12, tree-sitter 0.21.1,
+tree-sitter-typescript 0.23.2; every command run and its output read):
+
+| Command | Result |
+|---|---|
+| `npm ci` (both halves) | **0 vulnerabilities** on both |
+| baseline typecheck / test / build (console) | **0 errors**, **2184 passed \| 1 skipped** (146 files), clean |
+| baseline typecheck / test (VulnPipe) | **0 errors**, **567 passed** (26 files) |
+| RED — the new file against unmodified `indexer.ts` | **2 failed \| 4 passed (6)**: *« expected 63 to be 5 »* on the three-file corpus, and 80 further compilations on the warm pass. The 4 green are the two boundary claims, the corpus claim and the key-text claim, green before AND after on purpose |
+| `npm run typecheck` (VulnPipe, after) | **0 errors** |
+| `npm test` (VulnPipe, after) | **573 passed** (27 files) |
+| VulnPipe suite duration, medians of 3 | **8.33 s → 3.15 s** (aggregate test time 17.81 s → 4.23 s) |
+| `buildRepoIndex`, cold process per corpus | 1,660 → **108 ms** (57 files) · 1,193 → **42** (10×4) · 6,403 → **81** (50×4) · 16,549 → **162** (100×6) |
+| compilations, same corpora | 413 → 5 · 290 → 5 · 1,450 → 5 · 3,700 → 5 |
+| index output, 95 files | **792,796 B, byte-identical** before and after (`diff` clean) |
+| reuse safety, on a file WITH classes | 100 reuses byte-identical; re-entrant same-object use consistent; outer array intact; `didExceedMatchLimit()` false |
+| `Parser.parse` size limit, bisected | 32,767 **ok** · **32,768 throws `Invalid argument`** · 47,598 ok with `bufferSize: 1<<20` |
+| engine write path, 100 alerts through the real six workflows | **2.4 ms/alert** (1 kB log) → 8.2 ms (240 kB) |
+| console route payloads, real socket, no database | largest `GET /api/workflows` **30,375 B / 6,753 gzipped**; brotli answered |
+| `npm run typecheck` / `npm test` / `npm run build` (console, untouched) | 0 errors, **2184 passed \| 1 skipped**, bundle **byte-identical** |
+| Mutation pass | **6 production mutations, 6 killed** (no cache; single slot; write-but-never-read; cleared per file; key on length; key on first line). **7 test-guard mutations** judged one at a time: the corpus floor and the key reader's floor are load-bearing (killed), the `>1 pattern` line, the PATTERNS containment claim and the comment strip are not (survive) and are kept with that measurement written beside them. Control green FIRST and LAST, 22 collected on every run, every edit seen to apply exactly once, restored from a working-tree copy and never from the index |
+
+The six probes lived in `VulnPipe/scripts/` and are **deleted**, their output
+pasted into `indexer.ts`'s comment and into § 7; the measurement and mutation
+harnesses and the synthetic corpora lived in the scratchpad. `git status` shows
+only the intended paths.
+
 ## 2026-12-10 — Thursday · Bugs and technical debt
 
 **Subject**: **five transport faults, one sentence — and the adapter that lost
