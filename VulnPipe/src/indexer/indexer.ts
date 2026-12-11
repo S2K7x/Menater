@@ -216,8 +216,73 @@ const GUARD_DECORATORS = new Set(['UseGuards', 'Roles', 'RequirePermissions', 'A
 
 type TSNode = any; // le binding natif n'expose pas de typings
 
+/**
+ * Compiled queries, keyed on the pattern SOURCE.
+ *
+ * ============================================================================
+ * COMPILING A QUERY COSTS EIGHTY TIMES WHAT RUNNING IT DOES, AND THIS FUNCTION
+ * USED TO DO IT ON EVERY CALL.
+ *
+ * `runQuery` read `new Query(TypeScript.typescript, source).matches(root)`.
+ * Nothing is wrong per call — the five patterns are module constants, so every
+ * compilation produced exactly the same matcher as the one before it. The
+ * MULTIPLIER is the defect, the same shape as the service inventory being
+ * re-normalised inside the loop that searched it.
+ *
+ * Measured on tree-sitter 0.21.1 / tree-sitter-typescript 0.23.2, Node
+ * 22.23.5, medians of 40 (`scripts/probe-query-cost.cjs`, since deleted):
+ *
+ *   new Query(...)              2,328 us (CLASS) .. 5,720 us (MEMBER_CALL)
+ *   query.matches(474 B file)      29 us .. 42 us
+ *   query.matches(18.9 kB file)   709 us .. 1,231 us
+ *   new Parser() + setLanguage      2.35 us   <- left alone, it is noise
+ *
+ * So on a controller of the size this product indexes, the compilation is
+ * about eighty times the work it enables. And the call count is not one per
+ * file: CLASS_QUERY runs once per file, METHOD_QUERY and INJECTED_PARAM_QUERY
+ * once per class, MEMBER_CALL_QUERY and FREE_CALL_QUERY once per handler.
+ * Counted by patching the constructor: the 474 B fixture controller bought
+ * **17 compilations**, and one realistic controller (6 handlers, 2 classes)
+ * bought **39** — of at most FIVE distinct patterns.
+ *
+ * End to end, `buildRepoIndex` before -> after:
+ *
+ *   corpus                              before      compiles   in new Query()
+ *   VulnPipe/src (57 files, real code)  1,806 ms         413    1,679 ms (93%)
+ *   synthetic 50 files x 4 handlers     6,192 ms       1,450    6,041 ms (98%)
+ *   synthetic 100 files x 6 handlers   15,604 ms       3,700   15,302 ms (98%)
+ *
+ * This is the phase a person WAITS on: `prepareTarget` indexes once, before
+ * anything is billed, and the estimate they are waiting for is priced off it
+ * — on the single thread that also serves the run's event stream.
+ *
+ * WHY A MAP KEYED ON THE SOURCE, AND NOT FIVE HOISTED CONSTANTS. The key IS
+ * the pattern text, so a changed pattern can never be served a matcher
+ * compiled from the old one — the rule this project states about a cache key
+ * that does not carry the code. It also leaves the five call sites untouched,
+ * and covers the sixth pattern the day somebody writes one. The keys come from
+ * `queries.ts` and from nowhere else, so this map is bounded by a compile-time
+ * constant and cannot grow with input.
+ *
+ * REUSE IS SAFE, AND IT WAS PROBED RATHER THAN ASSUMED (same probe, on a file
+ * that really has classes — the first attempt ran on `indexer.ts`, which
+ * declares none, so its re-entrancy check passed over nothing): 100 reuses of
+ * one compiled query return byte-identical captures; calling the SAME query
+ * object again while iterating its own results leaves that result array
+ * intact, because `matches()` returns a materialised Array and not a cursor;
+ * and `didExceedMatchLimit()` is still false afterwards, with `matchLimit` at
+ * its default 4,294,967,295.
+ * ============================================================================
+ */
+const COMPILED_QUERIES = new Map<string, any>();
+
 function runQuery(source: string, root: TSNode): Array<{ pattern: number; captures: Array<{ name: string; node: TSNode }> }> {
-  return new Query(TypeScript.typescript, source).matches(root);
+  let query = COMPILED_QUERIES.get(source);
+  if (query === undefined) {
+    query = new Query(TypeScript.typescript, source);
+    COMPILED_QUERIES.set(source, query);
+  }
+  return query.matches(root);
 }
 
 /** Récupère le premier noeud capturé sous un nom donné dans un match. */
