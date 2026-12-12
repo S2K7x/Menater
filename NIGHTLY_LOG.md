@@ -4,6 +4,191 @@
 written in this repository is English. The French entries below are kept as
 they were — they are memory about live code, and rewriting them would lose it.*
 
+## 2026-12-12 — Saturday · Interface, clarity, accessibility
+
+**Subject**: **three screens where two controls share one name, and the label
+naming each of them was already printed one element away.** `CLARITY.md` § 8
+holds the rule and C0.50 closed it for controls repeating per ROW; these do
+not repeat per row, so the sweep that groups by row had nothing to say about
+them and `ROADMAP` § 7 left them. The remedy is the OPPOSITE move from
+C0.50's: there the name had to be extended because the row's name sat
+elsewhere, here it exists in a `.soc-kicker` or in a fold's summary and is
+simply not attached.
+
+**Result**: PR opened on `claude/sleepy-volta-8o0lfv`. One new primitive
+(`src/components/CopyBlock.tsx`), one shared test instrument
+(`src/components/accessible-names.ts`), one new test file
+(`duplicate-control-names.test.tsx`, **12 claims, 5 red against unmodified
+`main`**), three components rewired, two catalogue keys removed and two added,
+plus `ROADMAP.md` (C0.51, one § 7 entry half-closed), `CLAUDE.md` (one traps
+row, the two suite counts) and this journal. **Net −63 lines of production
+code.** Console **2184 → 2196** (1 skipped), **2217 → 2229** against a real
+PostgreSQL 16.15 — measured, not derived. VulnPipe untouched and run anyway:
+573 passed.
+
+**Note on the branch name.** `NIGHTLY.md` § 5 asks for
+`claude/nightly-YYYY-MM-DD-subject`; this session was handed
+`claude/sleepy-volta-8o0lfv` with an instruction not to push anywhere else, as
+every session since 09-12 was. The `claude/` prefix — the part NIGHTLY.md
+calls mandatory — holds either way. **Ninety-fourth entry saying so**; it is a
+line in the routine's configuration, not a thing a night can fix.
+
+**Why this subject.** The calendar rule did not preempt: the baseline at
+`7a448cb` (= `origin/main`), after `npm ci` on both halves, was typecheck
+**0 errors**, console **2184 passed | 1 skipped**, VulnPipe **573 passed**, a
+clean build, **0 vulnerabilities on both halves** and **no PR open**. Of § 7's
+Saturday-shaped entries, three are explicitly decisions a night may not take
+— `var(--accent)` as text (*« none of the three is a measurement »*, a palette
+change across both halves), the incident card's heading outline (four headings
+growing 16 % on the screen where a containment is approved), and a rule name
+shouted in its editor's heading (*« not a night's call »*). The COPY half of
+« Two controls named « Copy » … and two named « Save » » is not a decision: it
+is a label that exists and is not attached. So that, and the `Save` half stays
+where it was.
+
+**What I learned that is written nowhere else.**
+
+1. **`queryAllByRole` applies the `name` matcher BEFORE the `hidden` filter.**
+   Read in `@testing-library/dom@10.4.1`, `dist/queries/role.js`: name at line
+   168, `hidden` at 184. Both of this project's name sweeps harvest through
+   that matcher — it is a FUNCTION, so it is handed every candidate — which
+   means **they see controls the same query excludes**. Probed on two
+   `role="tabpanel"` siblings, one `hidden`, one button each: the query
+   returns **1**, `isInaccessible` answers `[true, false]`, the matcher is
+   called **2** times. On this product it is not academic: `SettingsPage` keeps
+   all nine sub-sections MOUNTED and hides eight, so an unfiltered harvest
+   reads every sub-tab as one screen — **22 controls on all eight**, against 2
+   to 10 filtered. `repeated-control-names.test.tsx` carried the unfiltered
+   copy and read correctly anyway (none of its four mounts has a hidden
+   control), but it was a ruler that over-reports. One instrument now.
+2. **The whole console holds exactly FOUR duplicate-name groups**, measured on
+   screens mounted with data: Settings → Database `Copy` x2, Settings → MCP
+   once a token is generated `Copy` **x2**, Ingestion → Sources `Copy` x3, and
+   Settings → In-console assistant `Save` x2. Settings' other sub-tabs, the
+   rules list, the Guide and the Lookup tab answer none. That is what made a
+   screen-wide subtraction with ONE written exemption tractable; I measured it
+   before choosing the guard's shape, not after.
+3. **§ 7 had measured two of the three screens, and not the one that costs
+   most.** The MCP pair exists only once a token has been generated, which is
+   the one state that token is ever visible in — `CLAUDE.md`'s own rule for
+   that panel is *shown ONCE*, and generating another replaces it, so every
+   configured client stops working. The wrong press leaves a reader with the
+   client config and no way back to the secret. It also filed Ingestion under
+   Settings; `SourcesPanel` moved to the Ingestion TAB
+   (`IngestionPanel.tsx:553`) when the source catalogue did.
+4. **There were THREE copies of the component, not two.** § 7 named
+   `SettingsPage`'s `CopyBlock` and `SettingsSetup`'s `CopyLine`; `McpPanel`
+   had a third, with different markup. The two identical ones are now one
+   module that neither imports, so `CopyLine`'s own *« without the import
+   cycle »* argument goes with them.
+5. **The visible word has to follow the button through BOTH its states.** This
+   button's text becomes « Copied » for two seconds, so a name frozen on
+   « Copy: X » is a WCAG 2.2 § 2.5.3 failure the moment it is pressed — not a
+   theoretical one, the mutation that freezes it is red. `useCopyControl`
+   returns the word AND the name, so the two cannot drift; `c.mcp.copy` /
+   `c.mcp.copied` (two keys duplicating `c.common`, one reader between them)
+   were removed for the same reason.
+6. **A required field is a subtraction.** The old `CopyLine` took its label as
+   OPTIONAL, which is exactly how two anonymous copy buttons came to exist.
+   The merged primitive requires it; `labelHidden` says it is announced and not
+   printed. An anonymous one can no longer be written by accident.
+7. **A refusal that has nothing left to report cannot be mutation-tested in
+   place.** The subtraction was a loop inside its `it`, and the mutation
+   making it allow EVERY duplicate **survived the whole file** — correct code
+   gives it nothing to refuse. Pulled out as `offendersOf(screens, exempt)` and
+   driven on a corpus with a duplicate planted in it, that mutation and four
+   more around it are all red.
+8. **The floors must be the exact counts.** 12 screens and 73 controls,
+   measured. Deleting a mount with those floors is KILLED; deleting it with a
+   comfortable floor of 1 **survives** — the pair, run as two mutations, is
+   the evidence, and it is why a round number is not good enough.
+9. **The build says this is not a visual change.** Render-blocking stylesheet
+   byte-identical (`index-D4ar0pPm.css`, 57.91 kB, same hash as 12-11's
+   baseline), eager chunk **447.96 → 447.61 kB** — the deleted duplicate — and
+   no visible string, class, token or heading moved. An `aria-label` cannot
+   change a layout; the merge reproduces the markup element for element.
+10. **A real PostgreSQL 16 can be stood up in this environment**, which three
+    nights' premise said it could not and 11-15 corrected. `initdb` must own
+    its data directory and the postgres user cannot traverse the scratchpad
+    path, so `/var/tmp` is where it goes; `psql` is on PATH,
+    `/usr/lib/postgresql/16/bin` is not. Schema applied the way `ci.yml`
+    applies it, suite run as the schema owner: **2229 passed, 0 skipped**.
+    Torn down afterwards.
+
+**My own rulers, and the two that were wrong.**
+
+- **The mutation harness's « did anything change? » guard was wrong for two
+  edits to ONE file.** It compared a LIST of touched files against a SET, so a
+  two-edit mutation on one path reported *BROKEN MUTATION: nothing changed* —
+  the fourth shape in this repository's ruler family, and it hid the one
+  mutation that proves the floor is load-bearing until it was fixed. Compare
+  sets.
+- **The first duplicate sweep read 22 controls on every Settings sub-tab and
+  the same four duplicates on all of them**, which is learning 1 found by
+  disbelieving a reading that was identical across eight screens.
+
+**Do not redo.**
+
+- **Do not merge `McpPanel`'s copy block into the shared component.**
+  `.soc-mcp-block` is a bordered card whose body is `white-space: pre`
+  deliberately — a line break pasted into a config file is a config file that
+  does not parse — so merging it is a visual change on the install page. It
+  takes the HOOK instead, which is where the duplication actually was.
+- **Do not widen `duplicate-control-names.test.tsx`'s exemption list without
+  measuring.** It holds one row and is asserted in both directions; a second
+  row is a claim that a screen deliberately repeats a name.
+- **Do not assume the two name sweeps may read the DOM their own way.**
+  Learning 1. There is one instrument, and the mutation removing its filter is
+  red on three claims.
+- **Do not take `var(--accent)` as text, the incident card's outline, or the
+  rule name in its editor's heading as a night's subject.** All three are
+  decisions § 7 states as such, with the numbers already measured.
+
+**Found and NOT fixed, with why.**
+
+- **The `Save` pair on Settings → In-console assistant.** Unchanged, and it is
+  the one exemption: one button writes the provider key to the 0600 store, the
+  other is the page save bar writing `config.json`, and both genuinely SAY
+  « Save », so no label attaches. The three ways out — word them differently,
+  split the key panel out of the sub-tab the way `credentials` is split, or
+  leave it — are all visible changes somebody chooses. § 7.
+- **`Copy: Apply the schema — without it, no deduplication and no audit` is a
+  long accessible name.** It is the kicker's own text, so shortening it is a
+  visible change to the screen; it is still better than « Copy ». Noted rather
+  than touched.
+- **Standing leads, re-checked tonight and unchanged**: the relay deadline; a
+  source file ≥ 32,768 bytes not indexed at all; `alert_id` unconstrained at
+  the door; `http_status` left `null` on the Lookup tab's size refusal; no cap
+  on a provider's response body; a wrong SHAPE reported as
+  `fallback_api_unavailable`; `claude-subscription.ts` forwarding a raw
+  message; `orchestration/webhook.ts` importing `LlmError` for nothing;
+  `secretMatches`'s comment claiming a digest it does not compute;
+  `connectionString(false)` with no caller; `finding_id` travelling unfenced;
+  `css-reachability.test.ts`'s type-import over-report; the two n8n-era root
+  directories; both services still `listen(PORT)` with no host;
+  `.soc-warn-note` as a `<span>` on one Settings field; the French comments
+  under `server/engine/`; `VulnPipe/src`'s ~180 flagged literals; the two
+  timestamps `routes/rules.ts` composes and the INSERT discards;
+  `connectStdio` with no caller; the console's triage call marking no cache
+  breakpoint.
+
+**Verified** (Node 22.23.5, npm 10.9.9, vitest 4.1.12,
+`@testing-library/dom` 10.4.1, PostgreSQL 16.15; every command run and its
+output read):
+
+| Command | Result |
+|---|---|
+| `npm ci` (both halves) | **0 vulnerabilities** on both |
+| baseline typecheck / test / build (console) | **0 errors**, **2184 passed \| 1 skipped** (146 files), clean |
+| baseline test (VulnPipe) | **573 passed** (27 files) |
+| RED — the new file against the production files at `HEAD` | **5 failed \| 7 passed (12)**, naming the three screens and the fold title |
+| `npm run typecheck` (console, after) | **0 errors** |
+| `npm test` (console, after) | **2196 passed \| 1 skipped** (147 files) |
+| `npm test` with `MENATER_TEST_PG` on a real PostgreSQL 16.15 | **2229 passed, 0 skipped** |
+| `npm run build` | clean; `index-D4ar0pPm.css` **57.91 kB unchanged**, `index-*.js` 447.96 → **447.61 kB** |
+| `npm test` (VulnPipe, untouched) | **573 passed** |
+| mutation pass | **16 mutations, 14 killed**, control green first AND last, every mutation seen to change its file and its collected total compared against the control's |
+
 ## 2026-12-11 — Friday · Performance and cost
 
 **Subject**: **the indexer compiled five constant tree-sitter patterns on

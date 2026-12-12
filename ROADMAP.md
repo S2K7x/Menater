@@ -1192,6 +1192,30 @@ named after the action alone.*
 | **Cost** | Three components, four catalogue keys, one test file. **7 tests, 5 red on unmodified components**, 2 boundaries green before AND after on purpose; **9 mutations, 9 killed**, control green first and last, every mutation seen to apply and its collected total compared against the control's. Console suite **2142 → 2149** (1 skipped), **2175 → 2182** against a real PostgreSQL 16.15 |
 | **What stays open, measured** | Two more duplicate pairs, both left alone because their remedy is a different mechanism — § 7 below holds them |
 
+### C0.51 ✅ — Three screens, one word, and the label already printed beside it
+
+*The other half of C0.50, which left it in § 7 on purpose: these controls do
+not repeat per ROW, so the sweep that groups by row had nothing to say about
+them. Three copies of one component, in three files, each named « Copy » and
+each copying something different — and the label naming it was already on
+screen, one element away, unattached.*
+
+| Point | Detail |
+|---|---|
+| **The measurement** | Read through `namedControls` on screens mounted with data: everything hidden from the accessibility tree removed first, and the name taken from Testing Library's own computation. **Settings → Database `Copy` x2** (the connection string; the `psql` command that applies the schema). **Settings → MCP, once a token has been generated, `Copy` x2** (the bearer token; the client configuration block). **Ingestion → Sources `Copy` x3** (the endpoint; the install script; the `ossec.conf` block). Those plus one `Save` pair are the WHOLE console: Settings' other sub-tabs, the rules list, the Guide and the Lookup tab answer no duplicate at all |
+| **§ 7 had measured two of the three, and not the one that costs most** | `CLAUDE.md` states the MCP panel's own rule: the token *« is generated here and shown ONCE »*, and generating another replaces it, so every configured client stops working. For the one minute that state exists a reader hears « Copy, button. Copy, button. », and the wrong press gives them the client config and no way back to the secret. § 7 had also filed Ingestion under Settings — `SourcesPanel` moved to the Ingestion TAB when the source catalogue did |
+| **The remedy is the OPPOSITE move from C0.50's** | There the name had to be EXTENDED because the row's name sat elsewhere in the row. Here the label exists and is not attached: every one of these blocks prints a `.soc-kicker` naming it, or sits inside a fold whose summary does. So the names are `Copy: Connection string (password masked)`, `Copy: Your token`, `Copy: Paste into /var/ossec/etc/ossec.conf` |
+| **The visible word stays, in BOTH states of the button** | WCAG 2.2 § 2.5.3 (Label in Name, level A) asks for the visible label to be contained in the name — and this button's word changes to « Copied » for two seconds, so a name frozen on « Copy » is a 2.5.3 failure the moment it is pressed. `useCopyControl` returns the word AND the name, so the two come out of one place; the mutation that freezes the name is red |
+| **Three copies of the component, and § 7 named two** | `McpPanel.tsx` had a third. The two identical ones — `CopyBlock` in `SettingsPage.tsx` and `CopyLine` in `SettingsSetup.tsx`, whose header said it existed *« without the import cycle »* — are now one module that neither imports, so the cycle argument goes with them: **−63 lines of production code**, and the built stylesheet **byte-identical** (`index-D4ar0pPm.css`, 57.91 kB) because nothing here adds CSS |
+| **What is deliberately NOT merged** | `.soc-mcp-block` is a bordered card whose body is `white-space: pre` — *a line break pasted into a config file is a config file that does not parse* — deliberately unlike the `.soc-panel-head` + `.soc-log` pair the settings screens use. Merging it would be a visual change on the install page, so it keeps its markup and takes the HOOK: the clipboard handling, the two-second window and the name are written once even where the markup is not. `c.mcp.copy` / `c.mcp.copied`, two keys duplicating `c.common` with one reader between them, went with it |
+| **The label is REQUIRED on the primitive** | The old `CopyLine` took it as optional, which is how two anonymous copy buttons existed at all. `labelHidden` says it is announced and not printed — inside a fold the summary already carries it — so an anonymous one cannot be written by accident, and the mutation that prints it in a fold is red on a boundary test |
+| **A fold's copy button is named by its own summary, provably** | The config fold's title and the button's name are built from ONE expression (`pasteInto`), so the screen cannot say « Paste into /var/ossec/etc/ossec.conf » and the reader hear something else. The test compares the name against the summary's rendered text, not against a string it was told |
+| **The guard is a subtraction over the SCREEN** | Not *are these three fixed*: no two controls a reader can reach on one screen may share a name, so a fourth block is covered the day somebody writes one. The refusal is a FUNCTION rather than a loop inside the `it` — with the fix in place there is nothing left to report, so the mutation making it refuse nothing survived the whole file until it could be driven on a corpus with a duplicate planted in it |
+| **One exemption, with its reason, asserted both ways** | Settings → In-console assistant's two `Save` buttons: one writes the provider key to the 0600 store, the other is the page save bar writing `config.json`. Both genuinely SAY « Save », so no label attaches — it is a product decision and it stays in § 7. The day somebody words them apart, the exemption fails and asks to be deleted rather than waving the next real duplicate through |
+| **And it found a defect in its own instrument** | `queryAllByRole` applies the `name` matcher BEFORE the `hidden` filter (`@testing-library/dom@10.4.1`, `dist/queries/role.js` lines 168 and 184), so harvesting through that matcher sees controls the same query excludes. `SettingsPage` keeps all nine sub-sections mounted and hides eight, so an unfiltered harvest reads every sub-tab as one screen: **22 controls on all eight**, against 2 to 10 filtered. C0.50's sweep had that unfiltered copy and read correctly anyway — none of its four mounts has a hidden control — but it was a ruler that over-reports. One instrument now, in `accessible-names.ts`, read by both sweeps |
+| **Nothing visual moved** | An `aria-label` cannot change a layout, and the merge reproduces the markup element for element. Render-blocking sheet byte-identical, eager chunk 447.96 → **447.61 kB** (the deleted duplicate), no visible string changed, no class, no token, no heading |
+| **Verified** | **12 new tests, 5 red on unmodified code**; the 7 green are the measurement and not an oversight — four are boundaries claimed on purpose, three are the refusal's own self-test. **16 mutations, 14 killed**, control green FIRST and LAST, every mutation seen to change its file and its collected total compared against the control's. The two survivors are both the loosened floor, and the pair that says the measured floor is the load-bearing form: deleting a mount with the floor measured is **killed**, deleting it with a comfortable floor **survives**. Console suite 2184 → **2196** (1 skipped), typecheck 0, clean build. VulnPipe untouched, 573 passed |
+
 ### C0.48 ✅ — The Rules tab skipped a level in every state you click into
 
 *Fifth instance of the shape C0.44, C0.45, C0.46 and C0.47 each fixed, and the
@@ -3640,47 +3664,83 @@ pass deliberately did not take it: a second mount is one component and one
 store, so it could not reintroduce the divergence, but it is still a product
 choice about where people look.
 
-### Two controls named « Copy » on one screen, and two named « Save » — found 2026-12-05
+### ~~Two controls named « Copy » on one screen~~ — closed 2026-12-12; the « Save » pair is still open
 
-Measured by C0.50's sweep and deliberately left out of it: both are duplicate
-accessible names on one screen, and neither is a control repeating per ROW, so
-neither takes that fix.
+The copy half is closed. The measurement that closed it is wider than this
+entry was, in both directions.
 
-**Settings → Database answers `2x button :: COPY`**, as shipped and with no
-fold involved: the connection string and the `psql` command that applies the
-schema. Settings → Ingestion answers **3x** with both procedure folds open (the
-endpoint, the install script, the `ossec.conf` block). Each of them sits in a
-`<div>` beside a `<span class="soc-kicker">` that NAMES it on screen — so the
-remedy is to make that visible label programmatic (`aria-labelledby` on the
-button, pointing at the kicker), which is the opposite move from C0.50's: there
-the name had to be extended because the row's name was elsewhere in the row;
-here the label already exists and is simply not attached.
+**There were THREE screens, not two, and this entry had not measured the one
+that costs most.** Read through `namedControls` — so with everything hidden
+from the accessibility tree removed, and the name taken from Testing Library's
+own computation — on screens mounted with data:
 
-Two things make it bigger than one attribute. The kicker has no `id`, and
-minting one per instance is fine; but `CopyBlock` (`SettingsPage.tsx`) and
-`CopyLine` (`SettingsSetup.tsx`) are **two copies of the same component** —
-`CopyLine`'s own header says it exists *« without the import cycle »* — so
-fixing one leaves the other, and fixing both without merging them writes the
-same five lines twice. And `CopyLine`'s two label-less uses are inside folds
-whose summary names them (`Install`, `Paste into /var/ossec/etc/ossec.conf`),
-which is a third shape: there the name to point at is the summary's, not a
-kicker's.
+| screen | repeated name | count | what each press copies |
+|---|---|---|---|
+| Settings → Database | `Copy` | 2 | the connection string; the `psql` command that applies the schema |
+| **Settings → MCP, token generated** | `Copy` | **2** | **the bearer token; the client configuration block** |
+| Ingestion → Sources | `Copy` | 3 | the endpoint; the install script; the `ossec.conf` block |
+| Settings → In-console assistant | `Save` | 2 | **still open**, see below |
 
-**Settings → Assistant answers `2x button :: SAVE`**, and that one is a product
-decision rather than a labelling defect. One is `soc-secondary` and writes the
-provider's key to the 0600 credential store; the other is the page's
-primary-coloured save bar and writes `config.json`. `SettingsPage.tsx`'s own
-comment describes exactly this hazard — *« Showing a second, larger,
-primary-coloured "Save" that writes somewhere else — right under a panel that
-has its own — is how someone types a key, presses the wrong button, and watches
-it not be saved »* — and hides the bar for `credentials` and for `code`. It does
-not hide it for `assistant`, and it is right not to: that sub-tab also carries
-the provider, the model and the step cap, which ARE page-draft settings, so
-hiding the bar would remove the only way to save them. The three answers
-somebody could pick between: word the two buttons differently (a visible string
-change, on the screen where a key is typed), split the key panel out of the
-sub-tab the way `credentials` is split, or leave it. None of the three is a
-measurement.
+Those four are the WHOLE console: the same sweep over Settings' other
+sub-tabs, the rules list, the Guide and the Lookup tab answers no duplicate at
+all. And this entry had also filed Ingestion under Settings — `SourcesPanel`
+moved to the Ingestion TAB (`IngestionPanel.tsx:553`) when the source
+catalogue did.
+
+**The MCP pair is the one with a cost that cannot be undone.** `CLAUDE.md`
+states that panel's own rule — the token *« is generated here and shown
+ONCE »*, and generating another replaces it, so every configured client stops
+working. For the one minute that state exists there are two identically-named
+copy buttons on the screen, and a reader who presses the wrong one has the
+client config and no way back to the secret.
+
+**The remedy was the opposite move from C0.50's**, as this entry said: the
+label already existed one element away and was simply not attached. Every one
+of these blocks prints a `.soc-kicker` naming it, or sits inside a fold whose
+summary does. The visible word stays — WCAG 2.2 § 2.5.3 asks for it — so the
+name is « Copy: <what> », and it follows the button through the two seconds it
+reads « Copied », because a name frozen on « Copy » is a 2.5.3 failure the
+moment the word changes. A mutation carries that.
+
+**There were three copies of the component, and this entry named two.**
+`McpPanel.tsx` had a third. The two identical ones (`CopyBlock` in
+`SettingsPage.tsx`, `CopyLine` in `SettingsSetup.tsx` — whose header said it
+existed *« without the import cycle »*) are now one module that neither
+imports, so the cycle argument is gone with them: **−63 lines of production
+code**, and the built stylesheet is byte-identical (`index-D4ar0pPm.css`,
+57.91 kB) because the change adds no CSS.
+
+**`McpPanel` keeps its own markup and takes the HOOK.** `.soc-mcp-block` is a
+bordered card whose body is `white-space: pre`, deliberately unlike the
+`.soc-panel-head` + `.soc-log` pair the settings screens use; merging it would
+be a visual change on the install page. So the clipboard handling, the
+two-second window and the name are written once even though the markup is not.
+`c.mcp.copy` / `c.mcp.copied` — two keys duplicating `c.common`, with one
+reader between them — went with it, so the word and the name cannot drift into
+a 2.5.3 failure.
+
+**What stays open is the `Save` pair, and it is a product decision**, exactly
+as this entry said. One is `soc-secondary` and writes the provider's key to
+the 0600 credential store; the other is the page's primary save bar writing
+`config.json`. Both genuinely SAY « Save », so no label attaches — the three
+answers are to word them differently (a visible string change on the screen
+where a key is typed), to split the key panel out of the sub-tab the way
+`credentials` is split, or to leave it. None of the three is a measurement.
+It is the one entry in `duplicate-control-names.test.tsx`'s exemption list,
+carrying that reason, and asserted in BOTH directions: the day somebody words
+them apart, the exemption fails and asks to be deleted.
+
+**And the sweep found a defect in its own instrument.** `queryAllByRole`
+applies the `name` matcher BEFORE the `hidden` filter
+(`@testing-library/dom@10.4.1`, `dist/queries/role.js` lines 168 and 184), so
+harvesting names through that matcher sees controls the same query excludes.
+It matters on this product: `SettingsPage` keeps all nine sub-sections mounted
+and hides eight, so an unfiltered harvest reads every sub-tab as one screen —
+**22 controls on all eight**, against 2 to 10 once what is hidden is removed.
+`repeated-control-names.test.tsx` had that unfiltered copy; none of its four
+mounts has a hidden control, so it read correctly either way, but it was a
+ruler that over-reports. There is one instrument now
+(`src/components/accessible-names.ts`), read by both sweeps.
 
 ### The family of declarations with writers and no readers has no ruler — measured 2026-11-29
 

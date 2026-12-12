@@ -25,6 +25,7 @@ import type {
 } from '../lib/types.ts';
 import { api, ApiError } from '../lib/api.ts';
 import { useI18n } from '../i18n/context.tsx';
+import { CopyBlock } from './CopyBlock.tsx';
 import { Fold } from './Guidance.tsx';
 import { Icon } from './Icon.tsx';
 
@@ -300,6 +301,17 @@ export function SourcesPanel() {
   const source = data.sources.find((s) => s.source === picked) ?? data.sources[0];
   if (!source) return null;
 
+  /*
+    THE CONFIG FOLD'S OWN WORDS, COMPOSED ONCE.
+
+    The summary names this block on screen, so the copy button inside it is
+    named after the summary rather than after a kicker of its own — and the
+    two are built from the same expression, so they cannot drift apart.
+  */
+  const pasteInto = source.setup?.configFile
+    ? `${t.configInto} ${source.setup.configFile}`
+    : t.configNoFile;
+
   // NOT `.soc-sources` — that class is the enrichment grid in CaseView and
   // carries `grid-template-columns: repeat(auto-fit, minmax(220px, 1fr))`.
   // Reusing the name laid this panel out in five 257 px columns, with the
@@ -333,7 +345,7 @@ export function SourcesPanel() {
 
       {/* L'adresse reste EN CLAIR : c'est la seule chose de ce bloc qu'on
           vient chercher plusieurs fois, et c'est elle qu'on colle. */}
-      <CopyLine label={t.endpoint} text={source.endpoint} />
+      <CopyBlock label={t.endpoint} text={source.endpoint} />
 
       {/*
         La PROCEDURE se replie. Ce sont des commandes qu'on execute une fois,
@@ -344,7 +356,7 @@ export function SourcesPanel() {
       */}
       {source.setup && source.setup.install.length > 0 ? (
         <Fold title={t.install} hint={t.lines(source.setup.install.length)}>
-          <CopyLine text={source.setup.install.join('\n')} />
+          <CopyBlock label={t.install} labelHidden text={source.setup.install.join('\n')} />
         </Fold>
       ) : null}
 
@@ -376,12 +388,12 @@ export function SourcesPanel() {
                 {t.configInto} <span className="soc-fold-value">{source.setup.configFile}</span>
               </span>
             ) : (
-              t.configNoFile
+              pasteInto
             )
           }
           hint={t.lines(source.setup.config.split('\n').length)}
         >
-          <CopyLine text={source.setup.config} />
+          <CopyBlock label={pasteInto} labelHidden text={source.setup.config} />
           {source.setup.verify ? (
             <p className="soc-faint soc-help">
               <b>{t.verify}: </b>{source.setup.verify}
@@ -418,37 +430,3 @@ export function SourcesPanel() {
   );
 }
 
-/**
- * Same copy affordance as the rest of Settings, without the import cycle.
- *
- * `label` is optional: inside a fold, the summary already carries it, and
- * printing it twice would make the fold look like it contains a second thing.
- */
-function CopyLine({ label, text }: { label?: string; text: string }) {
-  const { c } = useI18n();
-  const [copied, setCopied] = useState(false);
-  return (
-    <div>
-      <div className="soc-panel-head" style={{ marginBottom: 8 }}>
-        {label ? <span className="soc-kicker" style={{ margin: 0 }}>{label}</span> : <span />}
-        <button
-          type="button"
-          className="soc-secondary"
-          style={{ padding: '5px 10px', fontSize: '0.72rem' }}
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(text);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 2000);
-            } catch {
-              setCopied(false);
-            }
-          }}
-        >
-          {copied ? c.common.copied : c.common.copy}
-        </button>
-      </div>
-      <pre className="soc-log">{text}</pre>
-    </div>
-  );
-}

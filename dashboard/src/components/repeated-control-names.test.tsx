@@ -75,13 +75,15 @@
  * ============================================================================
  * THE INSTRUMENT
  *
- * Names come from Testing Library's own computation — a `name` matcher is a
- * function, so it is called with the accessible name of every candidate and
- * harvesting them needs no new dependency and no hand-rolled reading of
- * `aria-label`, which would agree with whatever the fix happened to write.
- * It is the same computation `getByRole({ name })` uses, and
- * `icon-controls.test.tsx` already measured it against Chromium's answer on
- * the rules rows.
+ * `namedControls` moved to `accessible-names.ts` when the screen-wide sibling
+ * of this sweep (`duplicate-control-names.test.tsx`) needed the same reading:
+ * two copies of one ruler is how two answers to one question start
+ * disagreeing. Its header carries the measurements, including the one this
+ * file's own copy had wrong — the `name` matcher is applied BEFORE the
+ * `hidden` filter, so a harvest through it sees controls that are hidden from
+ * the accessibility tree. None of the four mounts below has one, so this file
+ * read correctly either way; the shared instrument removes them, which is what
+ * the sibling cannot do without.
  * ============================================================================
  */
 
@@ -90,6 +92,7 @@ import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { render } from '../vulnpipe/test-utils.tsx';
+import { namedControls } from './accessible-names.ts';
 import { SetupChecklist } from './SettingsSetup.tsx';
 import { NoticeList, type Notice } from './Notices.tsx';
 import { IntelPanel } from './IntelPanel.tsx';
@@ -102,31 +105,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   try { window.localStorage.clear(); } catch { /* storage disabled */ }
 });
-
-/* ==========================================================================
- * The instrument
- * ========================================================================== */
-
-/**
- * Every button and link under `root`, with the accessible name Testing
- * Library computes for it.
- *
- * The matcher always answers `false`, so the query returns nothing: what it is
- * called for is the side effect of being handed each candidate's name.
- */
-function namedControls(root: HTMLElement): Array<{ el: HTMLElement; name: string }> {
-  const found: Array<{ el: HTMLElement; name: string }> = [];
-  const scope = within(root);
-  for (const role of ['button', 'link'] as const) {
-    scope.queryAllByRole(role, {
-      name: (accessibleName, element) => {
-        found.push({ el: element as HTMLElement, name: accessibleName });
-        return false;
-      },
-    });
-  }
-  return found;
-}
 
 /* ==========================================================================
  * Fixtures

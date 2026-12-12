@@ -133,6 +133,15 @@ export interface ConsoleDictionary {
     cancel: string;
     copy: string;
     copied: string;
+    /**
+     * The copy control's accessible name, when more than one is on screen.
+     *
+     * The visible word comes FIRST: WCAG 2.2 § 2.5.3 asks for it to be
+     * contained in the name, and the button's text changes for two seconds
+     * after a press, so both states need a form.
+     */
+    copyOf: (what: string) => string;
+    copiedOf: (what: string) => string;
     retry: string;
     retrying: string;
     unknown: string;
@@ -1158,8 +1167,6 @@ export interface ConsoleDictionary {
     prompts: (n: number) => string;
     resources: (n: number) => string;
     tokenIsAccess: string;
-    copy: string;
-    copied: string;
   };
 
   /**
@@ -1396,6 +1403,8 @@ const EN: ConsoleDictionary = {
     cancel: 'Cancel',
     copy: 'Copy',
     copied: 'Copied',
+    copyOf: (what) => `Copy: ${what}`,
+    copiedOf: (what) => `Copied: ${what}`,
     retry: 'Try again',
     retrying: 'Trying again…',
     unknown: 'unknown',
@@ -2649,8 +2658,6 @@ const EN: ConsoleDictionary = {
       tokenIsAccess:
         'The token is the whole access control. Anyone who can reach this console and holds it can '
         + 'read your queue, your alerts and your rules — treat it like the console password.',
-      copy: 'Copy',
-      copied: 'Copied',
     },
 
   assistant: {
