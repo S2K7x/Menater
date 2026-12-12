@@ -33,6 +33,7 @@ import { Icon } from './Icon.tsx';
 import { Announce, Fold } from './Guidance.tsx';
 import { SectionPanel, SectionTabs, type SectionTabItem } from './SectionTabs.tsx';
 import type { AssistantProvider } from '../lib/types.ts';
+import { CopyBlock } from './CopyBlock.tsx';
 import { McpPanel } from './McpPanel.tsx';
 import { ThemePicker } from '../theme/ThemePicker.tsx';
 import {
@@ -184,35 +185,6 @@ function SecretField({
       />
       {help ? <span className="soc-faint" style={{ textTransform: 'none', letterSpacing: 0 }}>{help}</span> : null}
     </label>
-  );
-}
-
-function CopyBlock({ text, label }: { text: string; label: string }) {
-  const { c } = useI18n();
-  const [copied, setCopied] = useState(false);
-  return (
-    <div>
-      <div className="soc-panel-head" style={{ marginBottom: 8 }}>
-        <span className="soc-kicker" style={{ margin: 0 }}>{label}</span>
-        <button
-          type="button"
-          className="soc-secondary"
-          style={{ padding: '5px 10px', fontSize: '0.72rem' }}
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(text);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 2000);
-            } catch {
-              setCopied(false);
-            }
-          }}
-        >
-          {copied ? c.common.copied : c.common.copy}
-        </button>
-      </div>
-      <pre className="soc-log">{text}</pre>
-    </div>
   );
 }
 

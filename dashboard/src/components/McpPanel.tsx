@@ -37,36 +37,38 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
+import { useCopyControl } from './CopyBlock.tsx';
 import { Announce } from './Guidance.tsx';
 import { Icon } from './Icon.tsx';
 import { api, ApiError } from '../lib/api.ts';
 import { useI18n } from '../i18n/context.tsx';
 import type { McpState } from '../lib/types.ts';
 
-/** A block of text with a copy button. The only interaction this page needs. */
+/**
+ * A block of text with a copy button. The only interaction this page needs.
+ *
+ * Its markup is this page's own — `.soc-mcp-block` is a bordered card whose
+ * body is `white-space: pre`, because a line break pasted into a config file
+ * is a config file that does not parse. What it shares with the two settings
+ * screens is the HOOK: the clipboard handling, the two-second window and the
+ * accessible name are written once.
+ *
+ * The name matters more here than anywhere else in the console. Once a token
+ * has been generated there are TWO of these on screen, and the token is shown
+ * once and never again — so « Copy, button. Copy, button. » is a reader one
+ * wrong press away from having the client config and no way back to the
+ * secret.
+ */
 function CopyBlock({ text, label }: { text: string; label: string }) {
-  const { c } = useI18n();
-  const [copied, setCopied] = useState(false);
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard access can be refused (insecure origin, permission). The text
-      // is on screen and selectable either way, so this fails quietly rather
-      // than throwing an error over a convenience.
-    }
-  }
+  const { copied, copy, word, name } = useCopyControl(text, label);
 
   return (
     <div className="soc-mcp-block">
       <div className="soc-mcp-block-head">
         <span className="soc-kicker">{label}</span>
-        <button type="button" className="soc-mcp-copy" onClick={copy}>
+        <button type="button" className="soc-mcp-copy" aria-label={name} onClick={copy}>
           <Icon name={copied ? 'check' : 'chain'} size={14} />
-          {copied ? c.mcp.copied : c.mcp.copy}
+          {word}
         </button>
       </div>
       <pre>{text}</pre>
