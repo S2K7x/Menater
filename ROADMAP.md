@@ -2131,7 +2131,7 @@ the subset is a **conforming server**, not a corner cut.
 |---|---|
 | **Off by default, and an empty token closes the door** | The ingestion endpoint's rule, applied again. This one publishes a port; "no authentication configured" must never read as "no authentication required". Disabled it answers **404**, not 403 — an endpoint that announces itself to an unauthenticated caller tells them what to come back for |
 | **Any `Origin` header at all is refused** | Required by the spec, and the attack is concrete: without it any page the operator visits can use their browser as a DNS-rebinding tunnel into a local MCP server. A real MCP client is not a browser and sends no Origin at all — measured on the three clients that exist (the reference SDK's transport, `mcp-remote@0.8.3`, Node's bare `fetch`), none of which sends one. It used to compare `Origin` against `Host`, which is **two headers the caller supplies**: a rebound page is same-origin with itself, so the comparison passed and the guard refused every browser except the one in the attack it exists for. Closed 2026-11-24; see § 7 for the half of the console it does not cover |
-| **It is behind its own token, not the console session** | An MCP client has no cookie, exactly as an appliance posting an alert has none. The fifth entry in `PUBLIC_ROUTES`, and "public" is as wrong a word for it there as it is for the webhook: it carries a bearer token compared in constant time |
+| **It is behind its own token, not the console session** | An MCP client has no cookie, exactly as an appliance posting an alert has none. The fifth entry in `PUBLIC_ROUTES`, and "public" is as wrong a word for it there as it is for the webhook: it carries a bearer token compared through `server/secret-equals.ts`, the one secret comparison in this console — equal work whatever length arrives, and no claim to hide the length itself |
 | **The fencing contract is in `instructions`** | A consumer outside the console never sees our system prompt, so the `<untrusted:…>` markers would arrive as unexplained noise around attacker-written text — worse than not fencing, because it *looks* handled. `instructions` is the one place an MCP server can speak to the model on the other side, and each result names its own single-use nonce |
 | **Tools are annotated `readOnlyHint`** | Advisory — the spec says a client must treat annotations from an untrusted server as untrusted — and true here regardless, because the catalogue contains nothing else |
 | **Rate limited** | The spec asks for it and is right to: each tool reads the pipeline snapshot, and an agent in a loop is exactly the client that calls them a thousand times without noticing |
@@ -2850,6 +2850,60 @@ holds the door on irreversible actions.
 ---
 
 ## 7. Known technical debt
+
+### ~~A citation of a rule, in place of the rule: the MCP token's length was cheaper to refuse~~ — closed 2026-12-13
+
+Not previously in this list, and that is part of the finding: it was carried in
+`NIGHTLY_LOG.md` for weeks as *« `secretMatches`'s comment claiming a digest it
+does not compute »*, i.e. as a wording problem in the door that was RIGHT.
+
+Two doors compare a caller-supplied secret here, both reachable by anything that
+can open a socket and neither behind the human lock. `timingSafeEqual` refuses
+unequal lengths, so the length test cannot be the comparison itself:
+
+- `webhook.ts` spent one comparison of the stored secret against ITSELF before
+  refusing — under a comment promising *« a fixed-size digest of the length so
+  the length itself does not leak either »*, **a digest no version of this code
+  has ever computed**;
+- `assistant/mcp.ts` returned on the mismatch with no comparison at all, under
+  a comment reading *« Same discipline as the console password and the ingestion
+  secret »*. A citation is not an implementation, and it reads like one.
+
+**Measured** on Node 22.23.5, paired interleaved trials of 300,000 calls,
+reporting how often the equal-length arm was the slower one rather than a single
+delta — the first two runs of the probe disagreed in SIGN, which is how a ruler
+says it is at its resolution:
+
+| stored secret | `mcp.ts` (bare return) | `webhook.ts` (equalised) |
+|---|---|---|
+| 64 chars | **55.9 ns** (15/15 trials) | 20.1 ns (15/15) |
+| 40 chars | 38.6 ns (15/15) | 16.7 ns (15/15) |
+| 12 chars | 17.8 ns (14/15) | 8.1 ns (14/15) |
+
+About **2.3x, and not zero**: `Buffer.from(received)` costs what the caller's
+string costs, so neither door is constant-time in the length and
+`secret-equals.ts` says so instead of claiming otherwise.
+
+**Hygiene, not a live hole, and saying so plainly is the point** — tens of
+nanoseconds against network jitter orders of magnitude above. What makes it
+worth closing is that the rule survives the next caller, and that the token's
+length is the OPERATOR's whenever it came from `MENATER_MCP_TOKEN`, `.env` or a
+settings write rather than from `randomBytes(32)`.
+
+One primitive, both doors, and the guard is a **subtraction**: nothing under
+`server/` may call `timingSafeEqual` except that module and `config.ts`, whose
+exemption is a property of scrypt (a fixed 64-byte output, so no length can
+differ) and not a preference. Walked with `ts.createSourceFile`, asserted in
+both directions, carrying the corpus size it examined. The claims count WORK
+through the real handlers — **0 comparisons for a wrong-length bearer token
+against 1 for a right-length one, red on unmodified `main`** — never
+milliseconds.
+
+**What stays open.** The console's session cookie is matched by a `Map` lookup
+in `auth.ts`, not by a byte comparison, so it is a different mechanism and is
+deliberately not in this subtraction; whether a hash-table lookup on a
+session token deserves the same treatment is a question nobody here has
+measured.
 
 ### ~~The indexer recompiled five constant tree-sitter patterns on every call~~ — closed 2026-12-11
 

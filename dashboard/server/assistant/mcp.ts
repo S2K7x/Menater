@@ -51,9 +51,8 @@
  * ============================================================================
  */
 
-import { timingSafeEqual } from 'node:crypto';
-
 import { MalformedBody, json, readBody } from '../respond.ts';
+import { secretEquals } from '../secret-equals.ts';
 import { getConfig } from '../config.ts';
 import { fenced, newFence, type Fence } from './sanitize.ts';
 import { TOOLS, TOOL_BY_NAME, runTool } from './tools.ts';
@@ -92,20 +91,6 @@ const rpcError = (id: string | number | null, code: number, message: string, dat
 });
 
 const rpcResult = (id: string | number | null, result: unknown) => ({ jsonrpc: '2.0', id, result });
-
-/**
- * Constant-time token comparison.
- *
- * `===` on a secret leaks the length of the correct prefix through timing, and
- * an MCP endpoint is reachable by anything that can open a socket to it. Same
- * discipline as the console password and the ingestion secret.
- */
-function tokenMatches(expected: string, given: string): boolean {
-  const a = Buffer.from(expected, 'utf8');
-  const b = Buffer.from(given, 'utf8');
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(a, b);
-}
 
 /**
  * The DNS-rebinding guard the spec requires: ANY `Origin` is refused.
@@ -957,7 +942,7 @@ export async function mcpRoutes(c: Ctx): Promise<boolean> {
 
   const auth = String(req.headers?.authorization ?? '');
   const bearer = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-  if (!tokenMatches(cfg.assistant.mcpToken, bearer)) {
+  if (!secretEquals(cfg.assistant.mcpToken, bearer)) {
     return json(res, 401, { error: 'Invalid or missing bearer token.' }, {
       'WWW-Authenticate': 'Bearer',
     });
