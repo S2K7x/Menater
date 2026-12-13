@@ -4,6 +4,257 @@
 written in this repository is English. The French entries below are kept as
 they were — they are memory about live code, and rewriting them would lose it.*
 
+## 2026-12-13 — Sunday · Maintenance and state of the project
+
+**Subject**: **a citation of a rule, standing in for the rule.** This console
+compares a caller-supplied secret against a stored one in exactly two places —
+the ingestion endpoint's shared secret and the MCP endpoint's bearer token,
+both reachable by anything that can open a socket, neither behind the human
+lock. `timingSafeEqual` **refuses** unequal lengths, so the length test cannot
+be the comparison itself: `webhook.ts` spent one comparison of the secret
+against ITSELF before refusing, `mcp.ts` returned with no comparison at all —
+**under a comment reading *« Same discipline as the console password and the
+ingestion secret »***, which is the one thing it was not. And the door that was
+right described a mechanism that is not there: *« a fixed-size digest of the
+length »*, which no version of this code has ever computed.
+
+**Result**: PR opened on `claude/sleepy-volta-vpjy7h`. One new primitive
+(`server/secret-equals.ts`, 88 lines of which 12 are code), one new test file
+(`secret-equals.test.ts`, **9 claims, 3 red against unmodified `main`**), both
+doors rewired, **−35 lines of production code in them**, plus `CLAUDE.md` (one
+traps row, the MCP row's *« constant time »* claim, both suite counts),
+`ROADMAP.md` (the same claim in § 3 bis, one § 7 closed entry) and this
+journal. Console **2196 → 2205** (1 skipped), **2229 → 2238** against a real
+PostgreSQL 16.15 — measured, not derived. The browser bundle is **byte-identical**
+(`index-CnAscSh9.js` 447.61 kB, `index-D4ar0pPm.css` 57.91 kB, the baseline's
+hashes): nothing client-side moved. VulnPipe untouched and run anyway: 573.
+
+**Note on the branch name.** `NIGHTLY.md` § 5 asks for
+`claude/nightly-YYYY-MM-DD-subject`; this session was handed
+`claude/sleepy-volta-vpjy7h` with an instruction not to push anywhere else, as
+every session since 09-12 was. The `claude/` prefix — the part NIGHTLY.md calls
+mandatory — holds either way. **Ninety-fifth entry saying so**; it is a line in
+the routine's configuration, not a thing a night can fix.
+
+**Why this subject.** The calendar rule did not preempt: the baseline at
+`3ba02fe` (= `origin/main`), after `npm ci` on both halves, was typecheck **0
+errors**, console **2196 passed | 1 skipped** (147 files), VulnPipe **573
+passed**, a clean build, **0 vulnerabilities on both halves** and **no PR
+open**. Sunday's theme lists dependencies first and limits them to *known
+vulnerabilities*: there were none, so the honest answer there is that there was
+nothing to do, not a version bump. Its second half — *bring `CLAUDE.md` and
+`ROADMAP.md` back in line with what the code ACTUALLY does* — is where the
+night went, and the standing lead *« `secretMatches`'s comment claiming a
+digest it does not compute »* turned out to be filed under the wrong door.
+
+**What I learned that is written nowhere else.**
+
+1. **The lead had the blame backwards, and that is why it sat for weeks.** It
+   was carried as a wording problem in `webhook.ts`. Reading the two doors
+   together — which the lead's phrasing gave no reason to do — the defect is in
+   `mcp.ts`, and its comment is what points at it: *« Same discipline as … the
+   ingestion secret »* is a CITATION, and a citation reads like an
+   implementation. **Grep for the rule, not for the file the lead names.**
+2. **A delta whose SIGN flips between runs is not a finding, and my first two
+   runs proved it.** Run 1 put `secretMatches` at −10 % on a 64-char secret
+   (wrong-length arm slower), run 2 at +27 %. Reading either one as a result
+   would have been a ruler reporting its own noise — this table's contrast-
+   during-the-cross-fade family. The instrument that answers is **paired,
+   interleaved trials with the sign's reproducibility reported**: at 64 chars
+   `mcp.ts` is 55.9 ns slower on the equal-length arm in **15/15** trials and
+   `webhook.ts` 20.1 ns in 15/15; at 40 chars 38.6 (15/15) against 16.7
+   (15/15); at 12 chars 17.8 (14/15) against 8.1 (14/15).
+3. **The equalising comparison is worth about 2.3x and NOT zero**, which the
+   comment it replaces denied. `Buffer.from(received)` costs what the caller's
+   own string costs and nothing in process can refund it, so **neither** door
+   is constant-time in the length. The primitive says so rather than claiming
+   otherwise — the first draft of its header said *« so the length does not
+   leak »* and that would have been the same defect rebuilt inside its repair.
+4. **The honest size is tens of nanoseconds against network jitter orders of
+   magnitude above it: hygiene, not a live hole.** Written down because the
+   temptation on a security-shaped finding is to let the reader infer more, and
+   this product does not get to overstate one.
+5. **The MCP token has THREE provenances and only one of them is ours.**
+   `randomBytes(32).toString('hex')` from `POST /api/assistant/mcp-token` is
+   fixed at 64 chars — and `config.ts` also reads `MENATER_MCP_TOKEN`, and
+   `assistant.mcpToken` is a `SECRET_PATH`, so a settings write sets it too. So
+   *« the length is ours, therefore public »* is false on two paths out of
+   three. I checked this before deciding the finding was real; had it been
+   console-generated only, the honest answer would have been the comment alone.
+6. **`vi.mock('node:crypto')` with `importOriginal` works, spread and all.**
+   `node:crypto` is imported far more widely than `node:zlib` (scrypt,
+   `randomBytes`, the fence's nonce), and spreading `...actual` preserves every
+   one of them — `verifyPassword` and `newFence` run normally underneath the
+   counter. The idiom is `respond-encoding.test.ts`'s, unchanged.
+7. **A test file that imports a module which does not exist yet collects
+   nothing**, so the RED run would have proved nothing about the other claims.
+   Written in two stages deliberately: claims A–D first, driving only what
+   exists at `HEAD` (**3 failed | 2 passed**, and the MCP one reports `[]`
+   against `[{a:25,b:25}]` — 0 comparisons against 1), then the primitive and
+   its own contract. This is the *« a mutation that comes back GREEN because
+   the suite never collected it »* lesson, applied before the fact.
+8. **`secretEquals('', '')` is `true` without a guard**, so the primitive
+   refuses an empty stored secret. Both of today's callers already refuse
+   earlier and more loudly, so it is unreachable from them — it is there for
+   the caller nobody has written, which is the only reason a shared primitive
+   gets a guard this project would otherwise call dead code. Said in the PR
+   rather than slipped in.
+
+**My own rulers.**
+
+- The first ruler was a **path-existence sweep over every backticked token in
+  `CLAUDE.md`**, on the hypothesis that the source of truth points at files
+  that have moved. It reported **80 unresolved of 275** and was useless: bare
+  filenames (`sanitize.ts` for `server/assistant/sanitize.ts`), SDK-internal
+  paths quoted from reachability probes, regex literals, `hxxp://`. Abandoned
+  rather than tuned — a noisy sweep is the thing this project refuses, and
+  building one to find a defect it cannot distinguish from its own noise is
+  worse than not looking.
+- **Then I checked the counts instead, and they are right.** 14 tools, 8
+  prompts, **9 resources** (8 in `RESOURCES` plus `menater://alert/{id}` in
+  `RESOURCE_TEMPLATES` — the count is correct and so is *« eight of the nine
+  are a `runTool` »*), 12 managed credentials, 7 screenshots, 6 `sql/` files
+  against the six kinds the README names, **17** environment variables in the
+  root `.env.example` against the README's *« seventeen »*, every documented
+  `npm` script present, one production dependency. **The documentation did not
+  need bringing into line; it was already there.** Worth recording as a
+  measurement, because four Sundays have now assumed otherwise.
+- **`.env.example` documents 6 of the 12 console credentials, and
+  `docker-compose.yml` bridges exactly those 6** — with the names translated
+  (`OPENROUTER_API_KEY` on the host → `OPENROUTER_APIKEY` in the container). I
+  suspected a mismatch, read compose, and there is none. See *Found and not
+  fixed* for what the gap actually is.
+
+**Do not redo.**
+
+- **Do not build a path-existence sweep over `CLAUDE.md`.** First ruler above:
+  80 false positives of 275, and the shapes that cause them are not
+  distinguishable from a real stale path without a resolver nobody should
+  maintain.
+- **Do not route `verifyPassword` through `secretEquals`.** scrypt's output is
+  always 64 bytes, so no length can differ and the equalising comparison would
+  be a guard for a state that cannot occur. It is the one written exemption in
+  the subtraction, asserted in the OTHER direction too, and mutation **M4**
+  (rerouting it) is red.
+- **Do not read a single timing delta off this probe.** Learning 2. Paired,
+  interleaved, and report the sign's reproducibility or report nothing.
+- **Do not add the session cookie to this subtraction.** `auth.ts` matches it
+  with a `Map` lookup, not a byte comparison; it is a different mechanism and
+  whether it deserves the same treatment is unmeasured. § 7.
+
+**Found and NOT fixed, with why.**
+
+- **Six of the twelve console credentials have no documented `.env` line.**
+  `ASSISTANT_APIKEY`, `ANTHROPIC_APIKEY`, `OPENAI_APIKEY`, `GEMINI_APIKEY`,
+  `SLACK_WEBHOOKURL`, `DISCORD_WEBHOOKURL` are absent from both
+  `.env.example` and the `console` service's `environment:` block — and
+  `CLAUDE.md` calls the webhook *« by far the fastest way to get notifications
+  working »*, while `.env.example` states a general *« two places, and they are
+  not interchangeable »* rule that only holds for six of them. They can all be
+  typed in Settings, so nothing is broken; adding six lines to
+  `docker-compose.yml` is a deployment decision and not a Sunday's. **New
+  lead, not previously recorded.**
+- **The two n8n-era root artifacts** (`schemas/03-ai-decision.schema.json`,
+  `slack/04-approval-blockkit.json`) — re-checked, still referenced by nothing
+  but `ROADMAP` and `CLAUDE.md`. § 7's own entry says *« named here so the next
+  Sunday has the list »* and then argues they cost nothing and that removing
+  files nobody asked about drowns a real change. **Fifth Sunday to agree with
+  that second half**; it is a two-line deletion somebody should just take, not
+  a night's subject.
+- **Standing leads, re-checked tonight and unchanged**: the relay deadline (§ 7,
+  measured 11-04 — **five Sundays recommended and not taken**, and still the
+  oldest measured defect in § 7 with no decision on it); a source file ≥ 32,768
+  bytes not indexed at all; `alert_id` unconstrained at the door; `http_status`
+  left `null` on the Lookup tab's size refusal; no cap on a provider's response
+  body; a wrong SHAPE reported as `fallback_api_unavailable`;
+  `claude-subscription.ts` forwarding a raw message; `orchestration/webhook.ts`
+  importing `LlmError` for nothing; `connectionString(false)` with no caller;
+  `finding_id` travelling unfenced; `css-reachability.test.ts`'s type-import
+  over-report; both services still `listen(PORT)` with no host;
+  `.soc-warn-note` as a `<span>` on one Settings field; the French comments
+  under `server/engine/`; `VulnPipe/src`'s ~180 flagged literals; the two
+  timestamps `routes/rules.ts` composes and the INSERT discards; `connectStdio`
+  with no caller; the console's triage call marking no cache breakpoint;
+  Settings → Assistant's two `SAVE` buttons.
+
+**State of the week** (12-07 → 12-13, seven nights, six PRs merged):
+
+Read off `git log`, not from memory:
+
+| Night | Subject | Landed |
+|---|---|---|
+| 12-07 | J0.9 — the inventory named the code, and the launcher asked for it by hand | #125 |
+| 12-08 | A sender-chosen alert id, written into the sentence this console wrote | #126 |
+| 12-09 | The four model adapters let a JSON parser name their own failures | #127 |
+| 12-10 | Five transport faults, one sentence, in the half that reads foreign code | #128 |
+| 12-11 | The indexer recompiled five constant tree-sitter patterns on every call | #129 |
+| 12-12 | Three screens, one word, and the label already printed beside it | #130 |
+| 12-13 | This one | — |
+
+**What moved.** Every one of the six is **a rule that existed somewhere and did
+not reach where it was needed** — the service inventory answering a question no
+screen asked it, a fencing rule that covered four of five unmarked fields, a
+status classification three adapters never reached because a parser ran first,
+a transport-error vocabulary written in one half, a compile hoisted in one
+query and not the other four, a label printed one element from the control it
+names. Tonight's is the same family with the shape at its purest: the rule was
+not merely absent next door, it was **quoted** next door. That is the eighth
+consecutive week whose common denominator is reach rather than correctness, and
+it is worth saying that this is what a mature codebase's defects look like —
+not wrong code, but correct rules with edges nobody mapped.
+
+**What is stuck.** The relay deadline, measured 11-04 and recommended by five
+consecutive Sundays. Nothing about it is unclear — the fix is
+`fetchWithDeadline`'s rule applied to the one path that bypasses it, and the
+four failing shapes are already measured — and it has still not been taken by
+the Wednesdays and Thursdays it keeps being handed to. **A recommendation that
+survives five handoffs is not a priority, it is a routing failure**, and the
+honest reading is that a nightly theme cannot schedule another theme's work.
+Beside it, the scheduled-`npm audit` decision is ten data points old, and
+`var(--accent)` as text is a palette change across both halves that no night
+may take.
+
+**What I recommend for next week**, in order: (1) **the relay deadline, and
+taken by WHOEVER sees this first rather than by a theme** — if Wednesday and
+Thursday have each declined it five times, the next night to open this file
+should take it regardless of the day, because the alternative is a sixth
+identical paragraph here; (2) the six undocumented credential lines above, a
+small Sunday or a Monday, and the first new lead this file has had in two
+weeks; (3) `finding_id` travelling unfenced, a Tuesday and the only open fence
+in the product; (4) the two that **need a human and cannot be cleared by
+working harder** — the scheduled `npm audit`, and `var(--accent)` as text.
+
+**Verified** (Node 22.23.5, npm 10.9.9, vitest 4.1.12, TypeScript 5.9.3,
+PostgreSQL 16.15; every command run and its output read):
+
+| Command | Result |
+|---|---|
+| `npm ci` (both halves) | clean install, **143** and **153** packages |
+| `npm audit` (both halves) | **found 0 vulnerabilities** each — nothing to do on Sunday's first reservoir |
+| baseline typecheck / test / build (console) | **0 errors**, **2196 passed \| 1 skipped** (147 files), clean |
+| baseline test (VulnPipe) | **573 passed** (27 files) |
+| timing probe, 2 runs of 7 trials | **signs disagreed** between runs — ruler at its resolution, discarded |
+| timing probe, paired and interleaved, 15 trials x 300,000 calls | `mcp.ts` 55.9 / 38.6 / 17.8 ns (15, 15, 14 of 15); `webhook.ts` 20.1 / 16.7 / 8.1 ns (15, 15, 14 of 15) |
+| RED — claims A–D against the production files at `HEAD` | **3 failed \| 2 passed (5)**: 0 comparisons for a wrong-length bearer token against 1, and both halves of the subtraction. The two boundary claims green |
+| `npm run typecheck` (console, after) | **0 errors** |
+| `npm test` (console, after) | **2205 passed \| 1 skipped** (148 files) |
+| `npm test` with `MENATER_TEST_PG`, real PostgreSQL 16.15 | **2238 passed, 0 skipped** — schema applied as `ci.yml` applies it, suite as the schema owner. Torn down afterwards |
+| `npm run build` | clean; **both hashes identical to the baseline** (`index-CnAscSh9.js` 447.61 kB, `index-D4ar0pPm.css` 57.91 kB) |
+| `npm test` (VulnPipe, untouched) | **573 passed** |
+| mutation pass, 6 mutations | **6 killed.** Control green FIRST and LAST (9/9), every mutable file seen to differ from its pristine copy, every run's collected total compared against the control's |
+
+| Mutation | Result |
+|---|---|
+| CONTROL (unmutated), first AND last | GREEN both times (9/9) |
+| M1 — drop the equalising comparison on a length mismatch | RED — 3 |
+| M2 — drop the fail-closed empty-secret refusal | RED — 2 |
+| M3 — `mcp.ts` compares the bearer token its own way again | RED — 2 |
+| M4 — route `verifyPassword` through the primitive | RED — 1 (*the exemption lost its call*) |
+| M5 — equalise against the RECEIVED buffer, not the stored one | RED — 3 (*the width assertion, not just the count*) |
+| M6 — make the AST walk find no files (test-side) | RED — 2 (*the corpus floor is load-bearing*) |
+
+---
+
 ## 2026-12-12 — Saturday · Interface, clarity, accessibility
 
 **Subject**: **three screens where two controls share one name, and the label

@@ -41,7 +41,7 @@
  * ============================================================================
  */
 
-import { timingSafeEqual } from 'node:crypto';
+import { secretEquals } from './secret-equals.ts';
 
 import type { Engine } from './engine/engine.ts';
 
@@ -86,18 +86,6 @@ export interface WebhookResult {
   runId?: string;
 }
 
-function secretMatches(expected: string, received: string): boolean {
-  const a = Buffer.from(expected, 'utf8');
-  const b = Buffer.from(received, 'utf8');
-  // `timingSafeEqual` requires equal lengths: compare a fixed-size digest of
-  // the length first so the length itself does not leak either.
-  if (a.length !== b.length) {
-    timingSafeEqual(a, a);
-    return false;
-  }
-  return timingSafeEqual(a, b);
-}
-
 export async function handleAlert(
   deps: WebhookDeps,
   headers: Record<string, string | string[] | undefined>,
@@ -137,7 +125,7 @@ export async function handleAlert(
 
   const raw = headers['x-soc-token'];
   const token = Array.isArray(raw) ? raw[0] : raw;
-  if (typeof token !== 'string' || !secretMatches(deps.secret, token)) {
+  if (typeof token !== 'string' || !secretEquals(deps.secret, token)) {
     // No detail: saying "invalid secret" rather than "missing secret" tells an
     // attacker something about how this installation is configured.
     return { status: 401, ran: false, body: { status: 'error', reason: 'unauthorized' } };
