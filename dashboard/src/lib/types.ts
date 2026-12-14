@@ -626,6 +626,20 @@ export interface ConsoleSnapshot {
    * legerement decalees dans le temps.
    */
   trace: TraceReport;
+  /**
+   * What the pipeline is allowed to DO, as the next alert will find it.
+   *
+   * `shadow_mode: false` means an approved action is executed for real. It is
+   * read through `readShadowMode`, the function `03-AI-Decision` itself calls,
+   * so it is the configuration and not a count: `metrics.alerts_shadow` and a
+   * case's own `shadow_mode` are history, and on an install with no database
+   * the sample set answers `alerts_live: 5` whatever the configuration says.
+   *
+   * Required, and deliberately not optional: an absent field would be
+   * indistinguishable from watch-only, which is the reading that hides a
+   * console that is acting.
+   */
+  pipeline: { shadow_mode: boolean };
   /** Cadence de rafraichissement decidee dans les reglages. */
   refresh_seconds?: number;
 }

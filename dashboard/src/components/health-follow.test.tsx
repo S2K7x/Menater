@@ -128,6 +128,9 @@ function snapshotWith(chain: { verdict: ChainVerdict; steps: TraceStep[] } | nul
       shadow_baseline: { decisions: 0, threshold: 50, reached: false },
     },
     health: HEALTH,
+    // Watch-only, which is the default and not a detail here: the follow-up
+    // reads `trace.chains` and this field belongs to another screen.
+    pipeline: { shadow_mode: true },
     trace: {
       generated_at: '2026-10-28T00:00:02Z',
       window: {

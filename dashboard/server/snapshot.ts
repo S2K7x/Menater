@@ -24,7 +24,8 @@
  */
 
 import { buildCases, CASE_INPUTS, CASE_OUTPUTS } from './engine/cases.ts';
-import { getEngineStore } from './runtime.ts';
+import { getEngineStore, pipelineVariables } from './runtime.ts';
+import { readShadowMode } from './engine/transforms/decision.ts';
 import { demoCases } from './demo.ts';
 import { messages, type Locale } from './i18n.ts';
 import { connectionString, getConfig } from './config.ts';
@@ -209,7 +210,20 @@ function emptyTrace(limit: number): TraceReport {
   };
 }
 
-async function buildSnapshot(locale: Locale): Promise<ConsoleSnapshot> {
+/**
+ * What a build path produces: everything but the pipeline's current authority.
+ *
+ * THE FIELD IS ADDED ONCE, IN THE CHAIN, AND THE TYPE IS WHAT MAKES THAT
+ * EXHAUSTIVE. `buildSnapshot` returns from five places, four of them through
+ * `demoSnapshot`, and `withRefreshRate` below already records why a field
+ * common to all of them belongs in the one place every path passes through
+ * rather than in each return. Spelling it as an `Omit` goes one step further:
+ * a sixth build path cannot forget the field, because no build path is allowed
+ * to carry it.
+ */
+type Built = Omit<ConsoleSnapshot, 'pipeline'>;
+
+async function buildSnapshot(locale: Locale): Promise<Built> {
   const checkedAt = new Date().toISOString();
   const conf = getConfig();
   const h = messages(locale).health;
@@ -292,7 +306,7 @@ async function buildSnapshot(locale: Locale): Promise<ConsoleSnapshot> {
   }
 }
 
-function demoSnapshot(checkedAt: string, detail: string, locale: Locale): ConsoleSnapshot {
+function demoSnapshot(checkedAt: string, detail: string, locale: Locale): Built {
   const cases = demoCases(locale);
   return {
     cases,
@@ -428,6 +442,31 @@ function withRepositories(snap: ConsoleSnapshot): ConsoleSnapshot {
  * every poll of every open tab. Set here, in the one place every build path
  * passes through, rather than in the four `buildSnapshot` returns.
  */
+/**
+ * Whether the next alert's approved action will really be executed.
+ *
+ * ============================================================================
+ * THE ANSWER EVERY SCREEN POLLS COULD NOT GIVE THIS ONE
+ *
+ * Measured through the real handler on an install that had left watch-only
+ * mode: `GET /api/snapshot` carried `shadow_mode` seven times and every one of
+ * them belonged to a CASE — what the pipeline did to that alert, which is
+ * history. The configuration was readable in one place only, the Ingestion
+ * tab's own fetch of `GET /api/workflows`. And `metrics.alerts_live` is not a
+ * substitute: on an install with no database the sample set answers 5, so the
+ * metrics say the opposite of the mode.
+ *
+ * READ THROUGH `readShadowMode`, THE FUNCTION `03-AI-Decision` ITSELF CALLS,
+ * over the one map the engine reads. `get_setup_state` answers it this way to
+ * a model for the same reason: a second reading of the same store is a second
+ * answer able to disagree with the first, and this one decides whether the
+ * console offers to stop itself.
+ * ============================================================================
+ */
+function withPipelineAuthority(snap: Built): ConsoleSnapshot {
+  return { ...snap, pipeline: { shadow_mode: readShadowMode(pipelineVariables()).shadowMode } };
+}
+
 function withRefreshRate(snap: ConsoleSnapshot): ConsoleSnapshot {
   snap.refresh_seconds = getConfig().console.refreshSeconds;
   return snap;
@@ -436,6 +475,7 @@ function withRefreshRate(snap: ConsoleSnapshot): ConsoleSnapshot {
 function rebuild(locale: Locale, key: string): Promise<ConsoleSnapshot> {
   if (inFlight && inFlight.key === key) return inFlight.promise;
   const promise = buildSnapshot(locale)
+    .then(withPipelineAuthority)
     .then(withRepositories)
     .then(withRefreshRate)
     .then((snap) => {
