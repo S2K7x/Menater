@@ -217,6 +217,24 @@ export interface ConsoleDictionary {
     text: string;
   };
 
+  /**
+   * A5 — what the pipeline is allowed to DO, and the one way back.
+   *
+   * Beside `demoBanner` because both are standing statements above the queue,
+   * and deliberately not in `queue`: this describes the pipeline, not the
+   * table. The wording is the glossary's — *watch-only mode* is what this
+   * interface calls `shadow_mode`.
+   */
+  pipelineMode: {
+    liveTitle: string;
+    liveText: string;
+    restore: string;
+    restoring: string;
+    restored: string;
+    /** Names what STILL HOLDS first, then the server's own reason. */
+    restoreFailed: (reason: string) => string;
+  };
+
   queue: {
     kicker: string;
     title: string;
@@ -1539,6 +1557,21 @@ const EN: ConsoleDictionary = {
   demoBanner: {
     title: 'You are looking at sample data',
     text: 'These alerts are made up: they show what the screen looks like, they do not describe your installation. As soon as the pipeline answers, real data takes their place.',
+  },
+
+  pipelineMode: {
+    liveTitle: 'Watch-only mode is off',
+    liveText:
+      'This console executes the actions a human approves \u2014 the isolation call '
+      + 'is made, the ticket is created. Alerts arrive and are triaged either way.',
+    restore: 'Back to watch-only mode',
+    restoring: 'Switching\u2026',
+    restored:
+      'Watch-only mode restored. From the next alert the pipeline decides and '
+      + 'records, and executes nothing.',
+    restoreFailed: (reason) =>
+      'Watch-only mode was NOT restored: the pipeline is still executing the '
+      + `actions a human approves. ${reason}`,
   },
 
   queue: {

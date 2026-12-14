@@ -80,8 +80,19 @@ let inputsAskedFor:
 
 const steps = new Map<string, StepRecord[]>();
 
+/**
+ * The journal, and the pipeline variables beside it.
+ *
+ * `pipelineVariables` is doubled rather than left to the real module for the
+ * same reason `getEngineStore` is: the real one reads `getConfig()`, which the
+ * next block replaces. An empty map is a real state — no variable configured —
+ * and `readShadowMode` reads it as watch-only, the fail-safe. What the
+ * snapshot does with that reading is claimed in
+ * `pipeline-authority.test.ts`; this file's subject is the cache.
+ */
 vi.mock('./runtime.ts', () => ({
   getEngineStore: () => store,
+  pipelineVariables: () => new Map<string, unknown>(),
 }));
 
 vi.mock('./config.ts', () => ({

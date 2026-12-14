@@ -2827,8 +2827,56 @@ holds the door on irreversible actions.
 | A2 | **Gradual exit from shadow mode by risk class** — `auto_close` on false alarms above 0.95 confidence first, never isolation | A1 below a threshold decided by a human |
 | A3 | **Feedback loop** — every disagreement feeds a prompt evaluation set | S1.2 (the notes carry the why of the disagreement) |
 | A4 | **Versioned autonomy policy** — which action, which confidence, which criticality, who may change it | S2.3 |
-| A5 | **Kill switch** — one button that puts the whole pipeline back into shadow mode. **It writes `variables['pipeline.shadowMode']` and nothing else**: C0.49 found a checkbox that looked exactly like this one, wrote a config block the engine never read, and answered 200 to an operator trying to stop a console that was acting. A kill switch with its own store is not a kill switch | — |
+| ~~**A5**~~ ✅ | ~~**Kill switch**~~ — one button on the Alerts tab, in all three of its states, that writes `variables['pipeline.shadowMode']` **and nothing else**. The screen says the pipeline is acting before it offers to stop it: see below | — |
 | A6 | **Drift detection** — alert when the verdict distribution changes sharply | S1.4 |
+
+### A5 ✅ — the console says it is acting, and carries the way back
+
+**What it is.** On an install that has left watch-only mode, the Alerts tab
+states it and offers one button that puts the pipeline back.
+`src/components/PipelineAuthority.tsx`; the fact travels on the snapshot
+(`ConsoleSnapshot.pipeline.shadow_mode`), read through `readShadowMode` — the
+function `03-AI-Decision` itself calls — so it is what the NEXT alert will get,
+fail-safe default included. The press is `PUT /api/workflows/variables` with
+one key in it: no new route, no second store, and C0.49's rule kept (*a kill
+switch with its own store is not a kill switch*).
+
+**Why it was missing, and it is not that nobody thought of it.** The control
+that works has always been the variables editor on Ingestion → Pipeline, which
+is the right store and four presses plus a scroll from the queue. What was
+missing is REACH, and it was measured before a line was written: driven through
+the real handler on an install that had left watch-only, `GET /api/snapshot` —
+the answer every screen polls — carried **`shadow_mode` seven times and every
+one of them belonged to a CASE**, which is what the pipeline DID to that alert.
+The configuration was readable only through the Ingestion tab's own fetch of
+`GET /api/workflows`. And `metrics.alerts_live` is not a substitute: it counts
+cases, so an install that went live an hour ago and has had no alert since
+reads `0`, while the demonstration set answers **5** on an install with no
+database at all.
+
+**Four decisions, and three of them are refusals.**
+
+| Decision | Why the other answer was worse |
+|---|---|
+| **The control is ONE-WAY** | The button exists only while the pipeline is live and only ever writes `true`. A toggle here would let one press on the triage queue put a console into production, which is the opposite of a kill switch. Leaving watch-only stays where C0.49 left it: in the variables editor, behind its warning banner and the per-variable help that says to measure human disagreement over fifty alerts first |
+| **No confirmation** | Restoring watch-only is the SAFE direction — it executes nothing and stops what is irreversible — and a confirmation dialog on a safety control adds a step at the worst possible moment. The dangerous direction is the one that keeps its friction |
+| **It re-reads before it answers** | The write invalidates the snapshot, but the browser is still holding the one it polled: *« watch-only restored »* above a banner still saying the pipeline acts is a screen contradicting itself. The forced read is awaited, and the test holds that read OPEN — a re-read that is merely faster than the announcement looks exactly like one that preceded it |
+| **It is on the Alerts tab, not in the application header** | The header already records why: *« saying permanently that everything is normal teaches nothing, and occupies the place where the abnormal should be seen »*, and names the pattern it chose instead — a banner above the queue, plus the tab that gives the reason. This is the abnormal half of that rule. It sits beside the stat bar rather than in the page header because the header is the one part of this tab that disappears, and an open incident card is the state somebody is in when they see the containment that should not have happened |
+
+**What it does NOT do, and is honest to say so:**
+
+- **It is not audited.** Changing a pipeline variable writes `config.json` and
+  no audit row, here as everywhere else. Who turned the pipeline back to
+  watch-only, and when, is A4's subject (a versioned autonomy policy), not
+  this one.
+- **It is on one tab.** Settings, the Code tab and the Guide do not carry it.
+  The Alerts tab is where this console's actions are watched, in all three of
+  its states, and it is one press from everywhere.
+- **It does not gate on the engine being reachable.** The sentence is about
+  the configuration, which is true whether or not a database is answering —
+  and an install whose database just died is exactly one that starts acting
+  again when it returns. The demonstration banner already says the DATA is a
+  sample; this says what the pipeline is allowed to do.
 
 > **Non-negotiable order:** A2 does not happen before A1. Leaving shadow mode on
 > a hunch rather than on a measurement is exactly what `CLAUDE.md` has forbidden

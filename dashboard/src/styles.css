@@ -695,6 +695,22 @@ code { font-family: var(--mono); }
 .soc-banner p { margin: 0; }
 .soc-banner strong { display: block; margin-bottom: 2px; }
 
+/*
+ * A5 — the banner that says the pipeline is acting, and carries the way back.
+ *
+ * `.soc-banner` is `display: flex` with no wrap, so at 320 px — the width WCAG
+ * 2.2 § 1.4.10 names — the icon, the sentence and the button would share one
+ * line and the longest of them would floor the page. Two declarations, and the
+ * second is the one this project has paid for: a flex item has
+ * `min-width: auto`, so the prose refuses to become narrower than its longest
+ * word unless it is told it may.
+ */
+.soc-live-banner { flex-wrap: wrap; }
+.soc-live-said { flex: 1 1 260px; min-width: 0; }
+/* The control goes to the END of the line it shares, and to a line of its own
+   once the sentence has taken the first. */
+.soc-live-action { margin-left: auto; }
+
 /* --- Audit ---------------------------------------------------------------- */
 
 .soc-hash {

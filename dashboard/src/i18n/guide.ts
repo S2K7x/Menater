@@ -205,6 +205,10 @@ const EN: GuideDictionary = {
           text: 'A decision made in watch-only mode triggered nothing. Confusing the two means believing the system is acting when it is only looking.',
         },
         {
+          term: 'When watch-only mode is off',
+          text: 'This tab says so, on the queue, on the system view and on an open case — and carries one button that puts the pipeline back into watch-only mode. It only ever goes that way: leaving watch-only is done on the Ingestion tab, beside the warning that explains it. Pressing it stops nothing else, alerts keep arriving and keep being triaged.',
+        },
+        {
           term: 'The case sheet',
           text: 'One click opens the detail: what happened step by step, the intelligence gathered, the model’s decision and the facts it cites.',
         },

@@ -36,6 +36,7 @@ import { Fragment, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useS
 
 import { AlertQueue } from './components/AlertQueue.tsx';
 import { SystemPanel } from './components/SystemPanel.tsx';
+import { PipelineAuthority } from './components/PipelineAuthority.tsx';
 import { CaseView } from './components/CaseView.tsx';
 import { MetricsPanel, StatBar } from './components/MetricsPanel.tsx';
 import { HealthPanel } from './components/HealthPanel.tsx';
@@ -787,6 +788,27 @@ export function App() {
                   <FirstRun onGo={(target) => (target === 'docs' ? openGuide('overview') : openTab(target))} />
                 </>
               )}
+              {/*
+                A5 — WHAT THE PIPELINE IS ALLOWED TO DO, AND THE ONE WAY BACK.
+
+                Rendered beside the stat bar rather than inside the page
+                header, because the header is the one part of this tab that
+                disappears: the three states you can be in here are the queue,
+                the by-system view and an OPEN INCIDENT CARD, and the card is
+                the state somebody is in when they see the containment that
+                should not have happened.
+
+                It is on this tab and not in the application header. The header
+                already records why — « saying permanently that everything is
+                normal teaches nothing, and occupies the place where the
+                abnormal should be seen » — and names the pattern it chose
+                instead: a banner above the queue, plus the tab that gives the
+                reason. This is the abnormal half of that same rule.
+              */}
+              <PipelineAuthority
+                shadowMode={snapshot.pipeline.shadow_mode}
+                onChanged={() => load(true)}
+              />
               <StatBar metrics={snapshot.metrics} />
               {selectedCase ? (
                 <>
