@@ -55,8 +55,19 @@ const observable = (v: unknown): string | null => {
  * pas les adresses exotiques. Un filtre strict rejetterait des alertes
  * légitimes venues d'équipements qui écrivent les adresses à leur façon — et
  * une alerte rejetée est une alerte perdue.
+ *
+ * EXPORTED AS A PREDICATE, because a second reader needs exactly this answer.
+ * The assistant's tool catalogue leaves both addresses unfenced on the
+ * strength of the refusal below — and a refused alert still becomes a case,
+ * built from the payload as it ARRIVED, so that surface has to ask this
+ * question rather than one of its own. A stricter reader there would mark an
+ * address this door accepted (`999.999.999.999` passes, deliberately); a
+ * second spelling of the rule is how the two start disagreeing. See
+ * `server/assistant/unvalidated-address.test.ts`.
  */
 const IP_RE = /^(\d{1,3}\.){3}\d{1,3}$|^[0-9a-fA-F:]+$/;
+
+export const isAddressLiteral = (value: string): boolean => IP_RE.test(value);
 
 export interface ValidationResult {
   validation_ok: boolean;
@@ -95,7 +106,7 @@ export function validateAlertSchema(
   for (const field of OBSERVABLE_FIELDS) observables[field] = observable(body[field]);
   for (const field of ['source_ip', 'dest_ip'] as const) {
     const v = observables[field];
-    if (v !== null && !IP_RE.test(v)) {
+    if (v !== null && !isAddressLiteral(v)) {
       errors.push(`invalid_${field}: not an IPv4/IPv6 literal`);
     }
   }
