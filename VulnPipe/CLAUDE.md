@@ -130,7 +130,8 @@ never in SAST jargon.
 
 Before coding anything in a phase:
 1. Re-read this file
-2. Re-read `ROADMAP.md` to see where things stand and what is already delivered
+2. Re-read the root `docs/BACKLOG.md` and `docs/DEVELOPMENT-PLAN.md` to see
+   where things stand (`VulnPipe/ROADMAP.md` is an archive, no longer maintained)
 3. Never hallucinate a third-party API (tree-sitter bindings, Anthropic SDK,
    etc.) — if there is any doubt about the exact shape of a function's return,
    write a minimal test or a verification `console.log` BEFORE building logic on

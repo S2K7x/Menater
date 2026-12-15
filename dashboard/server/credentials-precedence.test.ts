@@ -150,7 +150,7 @@ describe('what the operator is told when a key is locked', () => {
 // The catalogue, and the prose that describes it.
 // ---------------------------------------------------------------------------
 
-describe('CLAUDE.md names every credential this console manages', () => {
+describe('docs/architecture.md names every credential this console manages', () => {
   /**
    * Prose cannot be checked; a list of names can. The table said "OpenRouter,
    * Slack, Shodan, AbuseIPDB, VirusTotal — plus HIBP": six of the twelve, with
@@ -163,7 +163,8 @@ describe('CLAUDE.md names every credential this console manages', () => {
    * every name vouch for itself. The traps table mentions several of these.
    */
   const section = (() => {
-    const doc = read('../../CLAUDE.md');
+    // Moved out of CLAUDE.md with the rest of the long-form reference (D17).
+    const doc = read('../../docs/architecture.md');
     const start = doc.indexOf('### Two credential stores');
     expect(start, 'the credential section has been renamed').toBeGreaterThan(-1);
     const after = doc.indexOf('\n## ', start);

@@ -1,0 +1,95 @@
+# Backlog
+
+**The single reservoir of work.** Every item a night may pick is here, with an
+id, the milestone or phase it serves, the weekly theme it fits, and a severity.
+Nothing is coded that is not here first (`docs/DEVELOPMENT-PLAN.md`, Phase 6,
+rule 1): a night that finds something new ADDS a row, and only then works on it
+— or leaves it for another night.
+
+- **Ticking:** when an item ships, strike it (`~~…~~ ✅ YYYY-MM-DD`) and move
+  the row to *Done* at the bottom, keeping the id. Never delete a row.
+- **Detail:** items carried over from the old roadmap keep their full
+  measurement in `docs/archive/ROADMAP-detail.md` — `grep` the title.
+- **Severity:** `high` = wrong behaviour an operator can hit, or a security
+  gap · `med` = a defect with a workaround, or a missing guard · `low` =
+  polish, cost, clarity.
+- **Theme:** Mon feature · Tue security · Wed tests/QA · Thu bugs/debt ·
+  Fri performance/cost · Sat interface/a11y · Sun maintenance/docs.
+- **Human:** `yes` means the item needs a decision or a resource the routine
+  does not have. A night never starts a `human: yes` item; it may prepare it
+  (measure, write the options) and say so.
+
+## Milestone work (Phase 6)
+
+| Id | Item | Milestone | Theme | Sev | Human |
+|---|---|---|---|---|---|
+| S1.1 | **Case assignment and status** (open / in progress / closed by a human) — two analysts stop working on the same alert | M2 | Mon | med | no |
+| S1.2 | **Investigation notes** on the case card (light war room); feeds A3 | M2 | Mon | med | no |
+| V1.2 | **Scan history and comparison** — new / fixed / still there between two scans | M2 | Mon | med | no |
+| J0.4c | **J0.4 final slice** — a system's block shows its latest scan results, not only promoted findings; needs V1.2's store | M2 | Mon | low | no |
+| S1.5 | **Alert correlation** (IP, hash, sliding window) — 40 alerts from one scan become 1 incident | M2 | Mon | med | no |
+| S1.4 | **Full history instead of the last 120 runs** | M2 | Fri | low | no |
+| S1.7 | **Distinct roles** — read / analyst / approver | M3 | Mon | med | yes (role model) |
+| S2.1 | **Authenticated approver identity (OIDC)** | M3 | Tue | med | yes (IdP choice) |
+| S2.3 | **Asset criticality** in the prompt and the blast radius | M3 | Mon | med | no |
+| B-TM1 | **Write `docs/threat-model.md`** — each threat → control → test, built from `docs/traps.md` (prompt injection, SSRF, rebinding, DoS caps, audit tamper, secrets) | Phase 4 gate | Sun/Tue | med | no |
+| V2.3 | GitHub Action + pre-commit hook for the code analysis | M4 | Mon | low | no |
+| V2.4 | Automatic pull-request comment | M4 | Mon | low | no |
+| V2.5 | Server-synced flaw statuses | M4 | Mon | low | no |
+| C1.2 | Global search (`/` or `Ctrl+K`) across alerts, settings and guide | M4 | Sat | low | no |
+| C1.3 | Browser notifications for cases awaiting approval | M4 | Sat | low | no |
+| C1.5 | Adjustable density (compact / comfortable) | M4 | Sat | low | no |
+| V1.3 | Progress over time — open flaws week by week (after V1.2) | M4 | Mon | low | no |
+| S2.2 | Real ATT&CK mapping, versioned | later | Mon | low | no |
+| S2.4 | Scheduled reports (volume, MTTR, disagreement, cost) | later | Mon | low | no |
+| V2.1 | New detectors — SSRF, authentication, cryptography | later | — | — | **yes** (`NIGHTLY.md`: never on the routine's own initiative) |
+| V2.2 | Multi-language indexing (Python, Go) | later | Mon | low | yes |
+| V3.1 | Shadow pipeline — 5 % sampling to measure the false-negative rate | later | Wed | low | yes (needs a key) |
+
+## Validation, release and evolution (Phases 2, 7, 8, 12)
+
+| Id | Item | Phase | Theme | Sev | Human |
+|---|---|---|---|---|---|
+| A1 | **Measure human disagreement over 50 alerts** — the Phase 2 gate and the alpha entry | 2 / 8 | — | high | **yes** |
+| B-QA1 | **Browser end-to-end smoke in CI** (Playwright: load the built console, open each tab, no console error, no horizontal overflow at 320 px) | 7 | Wed | med | no |
+| B-REL1 | Release checklist for 1.0 (SemVer tag, image SBOM + provenance, install-from-README check) | 9 | Sun | low | yes |
+| B-OPS1 | Runbook per Health check, and a tested Postgres backup/restore | 10 | Sun | low | no |
+| A2–A6 | Autonomy under guardrails (never A2 before A1) | 12 | — | — | yes |
+| E1–E6 | Connectors, ITSM, EDR, batch queue, multi-tenant | 12 | — | — | yes |
+
+## Known defects and debt (Phase 11) — carried over from ROADMAP-detail § 7
+
+| Id | Item (grep this title in `docs/archive/ROADMAP-detail.md`) | Theme | Sev | Human |
+|---|---|---|---|---|
+| B-ENG1 | Engine retry policy for `read` nodes (enrichment, model): a single 429 costs the verdict (D8) | Thu | med | yes (policy) |
+| B-01 | *A source file of 32,768 bytes or more is not indexed at all* — skipped whole, under a French warning | Thu | high | no |
+| B-02 | *A refused alert reads as one still arriving* — needs a `refused` case state | Thu | med | no |
+| B-03 | *`alert_id` is unconstrained at the door, and three readers rest on it* | Tue | med | no |
+| B-04 | *`css-reachability.test.ts` reads an erased import as a render-blocking edge* | Wed | low | no |
+| B-05 | *The family of declarations with writers and no readers has no ruler* | Wed | low | no |
+| B-06 | *ATT&CK tagging is linear in a field with no upper bound* | Fri | low | no |
+| B-07 | *A rule's own name, SHOUTED in the heading that names the editor* | Sat | low | no |
+| B-08 | *DNS rebinding reaches the rest of this API, and no header can tell it apart* — needs an expected-host configuration | Tue | high | yes |
+| B-09 | *What the CI environment guard cannot see, and two facts it reads off documentation* | Wed | low | no |
+| B-10 | *`finding_id` travels unfenced because the model has to echo it* | Tue | low | no |
+| B-11 | *A wrong SHAPE is reported as the model provider being unreachable* | Thu | med | no |
+| B-12 | *Two n8n-era artifacts are still at the repository root* | Sun | low | no |
+| B-13 | *A scan target nobody authenticated, on the card and in the launcher* | Tue | med | yes (three options) |
+| B-14 | *Two body reads that say less than they could, measured and left alone* | Thu | low | no |
+| B-15 | *The analysis relay has no deadline on either hop* | Thu | med | no |
+| B-16 | *`var(--accent)` as TEXT is measured by nothing, and it fails on two themes* | Sat | med | no |
+| B-17 | *The incident card's heading outline, and the `h1` size step* | Sat | low | yes (design) |
+| B-18 | *The analysis dictionary is 7 % of the eager chunk, and both its readers are now lazy* | Fri | low | no |
+| B-19 | *The console's faces still come from a third party, and its shell ships its comments* | Fri | low | no |
+| B-20 | *The npm that maintains these lockfiles is not the npm in either image* (vitest/vite cannot move on npm 10.9.4) | Sun | med | no |
+| B-21 | *Two controls named « Copy » on one screen* — the « Save » pair on Settings → Assistant is still open | Sat | low | yes (product) |
+| B-22 | *The Rules tab skips a heading level in both states you click into* — **verify first**: C0.48 appears to have closed it; if so, move to Done | Sat | — | no |
+
+## Done
+
+| Id | Item | Closed |
+|---|---|---|
+| M0 | Foundation (see `docs/DEVELOPMENT-PLAN.md`) | before 2026-12-15 |
+| J0.1–J0.3, J0.5–J0.9 | The two halves talk | before 2026-12-15 |
+| A5 | Kill switch | 2026-12-14 |
+| X2.4 | Unvalidated addresses travel marked | 2026-12-15 |

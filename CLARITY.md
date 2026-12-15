@@ -483,8 +483,8 @@ The full table, with the story behind each, is in **CLAUDE.md**.
     no keyboard.
 13. Is the rule you just applied **written as a test**?
 14. `npm run typecheck && npm run test && npm run build`.
-15. Did you record the decision in **ROADMAP.md**, and the trap in
-    **CLAUDE.md**?
+15. Did you record the item in **docs/BACKLOG.md**, the decision in
+    **DECISIONS.md**, and the trap in **docs/traps.md**?
 
 ---
 

@@ -272,8 +272,13 @@ a default cannot itself show an invented one.
 
 | File | Contents |
 |---|---|
-| [CLAUDE.md](CLAUDE.md) | Architecture, design rules, and the traps that cost time |
-| [ROADMAP.md](ROADMAP.md) | What is delivered, what is coming, and why — one list for both halves |
+| [ROADMAP.md](ROADMAP.md) | Where the product is going: done, now, next, later |
+| [docs/DEVELOPMENT-PLAN.md](docs/DEVELOPMENT-PLAN.md) | The development pipeline: phases, exit gates, milestones |
+| [docs/BACKLOG.md](docs/BACKLOG.md) | Every planned item, with its id, severity and theme |
+| [DECISIONS.md](DECISIONS.md) | The decisions that shape the product, and why |
+| [CHANGELOG.md](CHANGELOG.md) | What changed |
+| [docs/architecture.md](docs/architecture.md) | How each part works, in detail |
+| [CLAUDE.md](CLAUDE.md) | The rules for working on the code |
 | [dashboard/README.md](dashboard/README.md) | The console in detail |
 | [integrations/wazuh/README.md](integrations/wazuh/README.md) | Connecting Wazuh, end to end |
 | [VulnPipe/README.md](VulnPipe/README.md) | The code analysis engine |
