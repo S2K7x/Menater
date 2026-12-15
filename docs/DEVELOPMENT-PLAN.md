@@ -1,0 +1,181 @@
+# MENATER development plan
+
+The professional product / software development lifecycle (SDLC), applied to
+MENATER. It is the same pipeline Paratz follows, adapted to a product that is
+already far along: most of the early phases are **done**, and the work now is
+to close the MVP, harden it, and walk it through alpha → beta → 1.0.
+
+No calendar dates: we advance phase by phase, and **each phase has an exit
+gate** — a checkable condition, not a feeling. A phase is `[done]` only when its
+gate is met and the evidence is written down.
+
+```
+Phase 0   Idea                                   [done]
+Phase 1   Discovery / research                   [done]   -> docs/archive/ROADMAP-detail.md § 1
+Phase 2   Validation (feasibility, PoC)          [partial: real-model validation pending]
+Phase 3   Product definition (PRD, MVP scope)    [done]   -> docs/PRD.md
+Phase 4   Design (architecture, UX, threat model)[mostly done: threat model to write]
+Phase 5   Project setup (repo, CI, Docker)       [done]
+Phase 6   Iterative build -> MVP (M1..M4)        [in progress: M1 closing, M2 next]
+Phase 7   Tests, QA & security (continuous)      [continuous]
+Phase 8   Alpha -> Beta -> RC                    [next after M3]
+Phase 9   Release 1.0                            [later]
+Phase 10  Operations & monitoring                [later]
+Phase 11  Maintenance (continuous)               [continuous]
+Phase 12  Evolution / scale (A, E)               [later]
+Phase 13  End of life                            [n/a]
+            ↺ feedback from 10–12 feeds the backlog and restarts 3–7
+```
+
+The pipeline is **not linear**: Phases 7 and 11 run on every night, whatever
+milestone is in progress (see `NIGHTLY.md`, the weekly themes).
+
+---
+
+## Phase 0 — Idea [done]
+
+> An LLM-driven SOC triage pipeline that is safe to run: guardrails,
+> human-in-the-loop, shadow mode by default — with, in the same console, a code
+> analysis that finds the flaw *before* it becomes an incident.
+
+Two halves, one interface: the SOC handles what **has happened**, VulnPipe what
+**is about to**.
+
+## Phase 1 — Discovery [done]
+
+Competitive study (Cortex XSOAR, Splunk SOAR, Tines, Torq, Swimlane, D3 on the
+SOC side; Semgrep, Snyk on the code side), state of the art for agentic triage
+and prompt injection on logs. Recorded in `docs/archive/ROADMAP-detail.md` § 1
+and in the per-section "state of the art" notes.
+**Gate:** we know the landscape and what we refuse to copy. Met.
+
+## Phase 2 — Validation [partial]
+
+| Check | State |
+|---|---|
+| Technical feasibility: six workflows, built-in engine, full chain 01→05 | ✅ verified in real runs |
+| Load: 400 alerts at 50 concurrent, ~134 alerts/s, p95 424 ms | ✅ measured (`docs/architecture.md` § QA) |
+| Audit chain integrity under concurrency | ✅ verified |
+| **Triage quality with a real model on real alerts** | ⛔ not done — needs a model key and a real alert source (human) |
+| **`human_disagreement_rate` over ≥ 50 alerts** (A1) | ⛔ not done — needs real operators |
+
+**Gate:** a real model triaged ≥ 50 real (or replayed real) alerts in shadow
+mode, and both rates were measured. This gate is also the entry condition of
+Phase 8 (alpha). It is **a human task**: the nightly routine has no key and no
+database, and must never fake it.
+
+## Phase 3 — Product definition [done]
+
+`docs/PRD.md`: problem, users, goals, non-goals, MoSCoW, success metrics.
+Decisions in `DECISIONS.md`. **Gate:** MVP scope written and stable. Met.
+
+## Phase 4 — Design [mostly done]
+
+| Deliverable | Where | State |
+|---|---|---|
+| Architecture | `docs/architecture.md` | ✅ |
+| Visual design system | `DESIGN.md`, `DESIGN.html` | ✅ |
+| Screen-clarity method | `CLARITY.md` | ✅ |
+| Data model / schema | `sql/` | ✅ |
+| Decisions | `DECISIONS.md` | ✅ |
+| **Threat model** | `docs/threat-model.md` | ⛔ to write (backlog `B-TM1`) — the material exists, scattered across `docs/traps.md` |
+
+**Gate:** threat model written, each threat linked to the control and the test
+that enforces it.
+
+## Phase 5 — Project setup [done]
+
+Monorepo (`dashboard/`, `VulnPipe/`, `sql/`, `docker/`), Docker compose as the
+normal install, CI (`.github/workflows/ci.yml`: typecheck, suites, build, real
+Postgres), auto-merge on green, nightly routine. **Gate:** CI green on `main`.
+Met.
+
+## Phase 6 — Iterative build → MVP
+
+Small, shippable increments — one per night. Milestones:
+
+| Milestone | Content | State |
+|---|---|---|
+| **M0 — Foundation** | Pipeline (6 workflows, built-in engine), console (10 tabs), VulnPipe, two-tier contract, ingestion (push/pull/hybrid), tuning rules, assistant + MCP (read-only), Lookup, themes, English only, Docker, CI | ✅ done |
+| **M1 — The two halves talk (J0)** | J0.1–J0.9 ✅. Remaining: J0.4 third slice is a *store* (scan history), so it moves to M2 with V1.2 | ◐ closing — gate below |
+| **M2 — Investigation workflow** | S1.1 case assignment & status · S1.2 investigation notes · V1.2 scan history & diff (new / fixed / still there) · J0.4 final slice on top of V1.2 · S1.5 alert correlation | next |
+| **M3 — Identity & trust** | S1.7 distinct roles (read / analyst / approver) · S2.1 authenticated approver (OIDC) · S2.3 asset criticality in the prompt · threat model (Phase 4 gate) | after M2 |
+| **M4 — Reach** | V2.3 GitHub Action + pre-commit · V2.4 PR comment · V2.5 server-synced flaw statuses · C1.2 global search · C1.3 browser notifications · C1.5 density | after M3 |
+
+**M1 gate:** every J0 item is ✅ or explicitly moved, `docs/BACKLOG.md` has no
+open item tagged `M1`. **MVP gate (end of Phase 6):** M1–M3 done, suite green,
+no open backlog item of severity `high`.
+
+Rules for every increment (enforced by `NIGHTLY.md` and CI):
+1. It appears in `docs/BACKLOG.md` **before** it is coded, with its why.
+2. It ships with a test that fails without it.
+3. It lands with its record: nightly-log entry, backlog line ticked,
+   `CHANGELOG.md` line, `DECISIONS.md` row if it decided something.
+
+## Phase 7 — Tests, QA & security [continuous]
+
+Runs every night (Wednesday and Tuesday are its dedicated themes).
+
+| Layer | Tooling | State |
+|---|---|---|
+| Unit / integration | vitest — console 2230 tests, VulnPipe 573 | ✅ |
+| Contract against real Postgres | `MENATER_TEST_PG` in CI | ✅ |
+| Real-pipeline integration | `pipeline-to-case.test.ts`, `injection.test.ts` | ✅ |
+| QA + stress | `VulnPipe npm run qa`, the real-stack pass | ✅ (re-run before alpha) |
+| **Browser end-to-end in CI** | Playwright is available locally, not in CI | ⛔ backlog `B-QA1` |
+| Security | fencing, SSRF catalogues, body caps, redirects, audit chain | ✅ continuous (Tuesday) |
+| **Dependency audit in CI** | deliberately not automated (network, false reds) | decision `D18`, revisit before 1.0 |
+
+Metrics tracked for every milestone:
+
+| Metric | What it measures |
+|---|---|
+| Suite size and duration | regression net, and that it stays fast |
+| `human_disagreement_rate` | the only FP proxy without ground truth — gates leaving shadow mode |
+| `ai_false_positive_verdict_rate` | verdict distribution, never correctness |
+| Triage latency (chain p95) | ~16 s per alert today (one model call) |
+| Cost per alert / per scan | tokens billed, cache hit rate |
+| Eager bundle and render-blocking CSS bytes | the first paint |
+
+## Phase 8 — Pre-releases [next after M3]
+
+- **Alpha:** one real install, real Wazuh, real model key, shadow mode,
+  ≥ 50 alerts → Phase 2 gate. Re-run the full QA and stress pass.
+- **Beta:** a second team, documented install from `README.md` alone.
+- **RC:** feature freeze, bugfix only, backlog `high` empty.
+
+## Phase 9 — Release 1.0 [later]
+
+SemVer tag, `CHANGELOG.md` cut, images published with SBOM and provenance,
+`README.md` install verified from scratch.
+
+## Phase 10 — Operations & monitoring [later]
+
+The console already monitors the pipeline (Health, Tracking). What 1.0 needs on
+top: runbooks per Health check, backup/restore of Postgres tested, and the
+audit-chain verification scheduled.
+
+## Phase 11 — Maintenance [continuous]
+
+Corrective (bugs, Thursday), adaptive (new models/APIs), perfective
+(performance and cost, Friday), preventive (advisories and docs, Sunday). Only
+known vulnerabilities or broken versions justify a dependency change.
+
+## Phase 12 — Evolution [later]
+
+§ 5 autonomy under guardrails (A1 → A2 → A3/A4/A6, **never A2 before A1**) and
+§ 6 scale and integrations (E1–E6). Each needs a `DECISIONS.md` row first.
+
+## Phase 13 — End of life [n/a]
+
+---
+
+## Next concrete action
+
+*Updated by every night that moves the pipeline. One to three lines, never more.*
+
+1. **Phase 6 / M1 → M2:** confirm the M1 gate (no `M1` item left in the
+   backlog), then start M2 with its first self-contained slice — `S1.1`
+   case status (open / in progress / closed by a human), server-side.
+2. **Phase 4:** write `docs/threat-model.md` (`B-TM1`) on a Sunday or Tuesday.
+3. **Phase 2:** waits on a human (model key + real alerts).

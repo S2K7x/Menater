@@ -1,0 +1,28 @@
+# Changelog
+
+Notable changes, newest first. The format follows
+[Keep a Changelog](https://keepachangelog.com/). MENATER has no released
+version yet: everything is under *Unreleased* until the 1.0 of
+`docs/DEVELOPMENT-PLAN.md` Phase 9.
+
+Each nightly PR adds ONE line here under the right heading, with its backlog id
+and a link to its nightly-log entry. History before 2026-12-15 is in
+[`docs/nightly-log/README.md`](docs/nightly-log/README.md) (one row per night
+since 2026-08-18) and in `docs/archive/ROADMAP-detail.md`.
+
+## [Unreleased]
+
+### Added
+- A5 — the console says when the pipeline is acting, with one button that
+  restores watch-only mode. ([2026-12-14](docs/nightly-log/2026-12-14.md))
+
+### Changed
+- Project management moved to the SDLC pipeline structure: `ROADMAP.md`
+  (short), `docs/DEVELOPMENT-PLAN.md`, `docs/BACKLOG.md`, `DECISIONS.md`,
+  `docs/nightly-log/`, this file. `CLAUDE.md` cut from 543 KB to a short
+  operating guide; its traps table is `docs/traps.md`, its long-form product
+  description `docs/architecture.md`. (D16, D17)
+
+### Security
+- X2.4 — an address the entry point refused travels to the assistant fenced
+  and bounded. ([2026-12-15](docs/nightly-log/2026-12-15.md))
