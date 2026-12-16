@@ -169,8 +169,10 @@ FAMILY, add one line here.
 npm install
 npm run dev            # console API (4400) + VulnPipe (4319) + interface (5174)
 npm run typecheck
-npm test               # ~2230 tests, 1 skipped (pg half; CI sets MENATER_TEST_PG)
+npm test               # ~2250 tests, 1 skipped (pg half; CI sets MENATER_TEST_PG)
 npm run build
+npm run smoke          # ten screens of dist/ in Chromium (needs playwright on
+                       # NODE_PATH; CI job `smoke`, never in npm test — D19)
 
 # VulnPipe (from VulnPipe/)
 npm test               # ~573 tests

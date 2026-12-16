@@ -12,6 +12,7 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "smoke": "node --experimental-strip-types e2e/smoke.ts",
     "tunnel": "node --experimental-strip-types scripts/tunnel.ts"
   },
   "devDependencies": {

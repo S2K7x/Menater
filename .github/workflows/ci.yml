@@ -143,6 +143,71 @@ jobs:
       - run: npm run build
         working-directory: dashboard
 
+  # THE ONLY JOB THAT OPENS A BROWSER, AND WHY IT IS A JOB OF ITS OWN.
+  #
+  # Every one of the console's other tests runs under jsdom and MOUNTS A
+  # COMPONENT. Three things that break a console are invisible from there: a
+  # lazily-loaded chunk that does not arrive (jsdom mounts no build), horizontal
+  # overflow (jsdom has no layout, so `scrollWidth` is always 0 and a reflow
+  # claim written there passes over everything), and the built assets as
+  # `server/static.ts` really serves them. `dashboard/e2e/smoke.ts` loads all ten
+  # screens of the build at 320 px and 1280 px and exits non-zero on any of it.
+  #
+  # IT IS NOT IN `npm test` because a vitest file needing a browser binary would
+  # SKIP on a machine that has none — and 33 assertions of this repository once
+  # ran nowhere for months behind exactly that, under green checks
+  # (`dashboard/server/ci-environment.test.ts`). Outside the suite it has the
+  # same failure mode in a worse form, so the wiring itself is asserted by
+  # `dashboard/server/smoke-harness.test.ts`, which runs in the job above.
+  smoke:
+    name: Console — browser smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'          # dashboard/Dockerfile, as the job above
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+
+      - run: npm ci
+        working-directory: dashboard
+
+      # The smoke drives the BUILD, so the build is the step before it.
+      - run: npm run build
+        working-directory: dashboard
+
+      # PLAYWRIGHT IS INSTALLED OUTSIDE THE PROJECT, DELIBERATELY.
+      #
+      # The console has one production dependency (`pg`) and its devDependencies
+      # are what every clone and both other jobs pay for. The `playwright`
+      # package downloads ~150 MB of browsers in a postinstall hook; adding it to
+      # package.json would charge that to the typecheck job, the test job and
+      # every contributor, for a harness they do not run — and `npm ci` would no
+      # longer install what the lockfile says and nothing else.
+      #
+      # So it goes in a directory of its own and `NODE_PATH` points at it, which
+      # is how this repository's other browser check already works
+      # (`site/check.cjs`: "needs playwright on NODE_PATH"). The version is
+      # pinned for the same reason `npm ci` is used: a tool that moves under a
+      # run makes its green mean something else.
+      - name: Playwright, outside the project tree
+        run: |
+          mkdir -p "$RUNNER_TEMP/playwright"
+          cd "$RUNNER_TEMP/playwright"
+          npm init -y > /dev/null
+          npm install playwright@1.63.0
+          npx playwright install --with-deps chromium
+
+      # The harness REFUSES BY NAME and exits non-zero when it cannot resolve
+      # playwright or finds no build: a smoke that checked nothing must never
+      # read as a clean console.
+      - run: npm run smoke
+        working-directory: dashboard
+        env:
+          NODE_PATH: ${{ runner.temp }}/playwright/node_modules
+
   vulnpipe:
     name: Code analysis — typecheck, tests
     runs-on: ubuntu-latest

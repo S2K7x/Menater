@@ -798,6 +798,7 @@ see `docs/traps.md`. `ci.yml` runs on every pull request and on every push to
 | Job | Runs | Node |
 |---|---|---|
 | `console` | `npm ci`, typecheck, suite, **build** | 24 — `dashboard/Dockerfile` |
+| `smoke` | `npm ci`, build, then `npm run smoke` — ten screens of the BUILD in Chromium at 320 px and 1280 px | 24 — the same runtime the console ships on |
 | `vulnpipe` | `npm ci`, typecheck, suite | 22 — `VulnPipe/Dockerfile` |
 
 Each half is tested on the Node version it is **deployed** on rather than one
@@ -815,6 +816,7 @@ emits nothing, so a Vite build has failed on code both of them accepted.
 | **Forks and other authors never reach it** | `workflow_run` carries write permissions, so who may reach it is the whole security argument. Same repository, owner-authored, or it stays open |
 | **`hold` is the manual override** | A nightly PR is opened as a draft by convention, so a draft says nothing about readiness here and skipping drafts would make the workflow do nothing. The `hold` label is the signal that actually means "not this one" |
 | **The branch is not deleted** | An irreversible tidy-up nobody asked for is not part of merging |
+| **The smoke is a job, never a test** | `dashboard/e2e/smoke.ts` needs a browser binary. In `npm test` it would SKIP where there is none — the failure mode `server/ci-environment.test.ts` exists for — and in `package.json` its ~150 MB postinstall would be charged to every clone and to both other jobs. It is resolved through `NODE_PATH` and REFUSES BY NAME when it finds no browser and no build. What makes it a net rather than a file is `dashboard/server/smoke-harness.test.ts`, which fails if this job stops running it (D19) |
 
 **The first install is merged by hand.** `automerge.yml` only runs from the
 default branch, so it cannot merge the pull request that introduces it.

@@ -118,11 +118,11 @@ Runs every night (Wednesday and Tuesday are its dedicated themes).
 
 | Layer | Tooling | State |
 |---|---|---|
-| Unit / integration | vitest — console 2230 tests, VulnPipe 573 | ✅ |
+| Unit / integration | vitest — console 2249 tests, VulnPipe 573 | ✅ |
 | Contract against real Postgres | `MENATER_TEST_PG` in CI | ✅ |
 | Real-pipeline integration | `pipeline-to-case.test.ts`, `injection.test.ts` | ✅ |
 | QA + stress | `VulnPipe npm run qa`, the real-stack pass | ✅ (re-run before alpha) |
-| **Browser end-to-end in CI** | Playwright is available locally, not in CI | ⛔ backlog `B-QA1` |
+| Browser end-to-end in CI | `dashboard/e2e/smoke.ts` — ten screens of the BUILD in Chromium at 320 px and 1280 px, the `smoke` job of `ci.yml` | ✅ `B-QA1`, 2026-12-16 |
 | Security | fencing, SSRF catalogues, body caps, redirects, audit chain | ✅ continuous (Tuesday) |
 | **Dependency audit in CI** | deliberately not automated (network, false reds) | decision `D18`, revisit before 1.0 |
 
@@ -177,5 +177,8 @@ known vulnerabilities or broken versions justify a dependency change.
 1. **Phase 6 / M1 → M2:** confirm the M1 gate (no `M1` item left in the
    backlog), then start M2 with its first self-contained slice — `S1.1`
    case status (open / in progress / closed by a human), server-side.
-2. **Phase 4:** write `docs/threat-model.md` (`B-TM1`) on a Sunday or Tuesday.
-3. **Phase 2:** waits on a human (model key + real alerts).
+2. **Phase 11:** `B-23`, found by the new browser smoke — a missing built asset
+   answers `200` and `index.html`. One guard beside `serveStatic`'s `/api/`
+   one; a Thursday.
+3. **Phase 4:** write `docs/threat-model.md` (`B-TM1`) on a Sunday or Tuesday.
+4. **Phase 2:** waits on a human (model key + real alerts).
