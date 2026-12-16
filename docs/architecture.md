@@ -798,7 +798,7 @@ see `docs/traps.md`. `ci.yml` runs on every pull request and on every push to
 | Job | Runs | Node |
 |---|---|---|
 | `console` | `npm ci`, typecheck, suite, **build** | 24 — `dashboard/Dockerfile` |
-| `smoke` | `npm ci`, build, then `npm run smoke` — ten screens of the BUILD in Chromium at 320 px and 1280 px | 24 — the same runtime the console ships on |
+| `smoke` | `npm ci`, build, then `npm run smoke` — ten screens of the BUILD in Chromium at 320 px and 1280 px. **47 s**, of which 30 s is the browser download and 4 s the run itself; it is parallel to `console` (60 s), so it costs nothing in wall clock | 24 — the same runtime the console ships on |
 | `vulnpipe` | `npm ci`, typecheck, suite | 22 — `VulnPipe/Dockerfile` |
 
 Each half is tested on the Node version it is **deployed** on rather than one
