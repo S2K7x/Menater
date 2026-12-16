@@ -13,6 +13,9 @@ since 2026-08-18) and in `docs/archive/ROADMAP-detail.md`.
 ## [Unreleased]
 
 ### Added
+- B-QA1 — a browser end-to-end smoke: every screen of the built console loaded
+  in Chromium at 320 px and 1280 px, on every pull request.
+  ([2026-12-16](docs/nightly-log/2026-12-16.md))
 - A5 — the console says when the pipeline is acting, with one button that
   restores watch-only mode. ([2026-12-14](docs/nightly-log/2026-12-14.md))
 

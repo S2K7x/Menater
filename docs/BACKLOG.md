@@ -51,7 +51,6 @@ rule 1): a night that finds something new ADDS a row, and only then works on it
 | Id | Item | Phase | Theme | Sev | Human |
 |---|---|---|---|---|---|
 | A1 | **Measure human disagreement over 50 alerts** — the Phase 2 gate and the alpha entry | 2 / 8 | — | high | **yes** |
-| B-QA1 | **Browser end-to-end smoke in CI** (Playwright: load the built console, open each tab, no console error, no horizontal overflow at 320 px) | 7 | Wed | med | no |
 | B-REL1 | Release checklist for 1.0 (SemVer tag, image SBOM + provenance, install-from-README check) | 9 | Sun | low | yes |
 | B-OPS1 | Runbook per Health check, and a tested Postgres backup/restore | 10 | Sun | low | no |
 | A2–A6 | Autonomy under guardrails (never A2 before A1) | 12 | — | — | yes |
@@ -84,6 +83,7 @@ rule 1): a night that finds something new ADDS a row, and only then works on it
 | B-20 | *The npm that maintains these lockfiles is not the npm in either image* (vitest/vite cannot move on npm 10.9.4) | Sun | med | no |
 | B-21 | *Two controls named « Copy » on one screen* — the « Save » pair on Settings → Assistant is still open | Sat | low | yes (product) |
 | B-22 | *The Rules tab skips a heading level in both states you click into* — **verify first**: C0.48 appears to have closed it; if so, move to Done | Sat | — | no |
+| B-23 | *A missing built asset answers `200` and `index.html`* — `serveStatic`'s route fallback guards `/api/` and not `/assets/`, so a half-deployed or partially-cached build reaches the browser as *Failed to fetch dynamically imported module* instead of a 404. Found by `B-QA1`'s smoke, measured on a socket | Thu | med | no |
 
 ## Done
 
@@ -93,3 +93,4 @@ rule 1): a night that finds something new ADDS a row, and only then works on it
 | J0.1–J0.3, J0.5–J0.9 | The two halves talk | before 2026-12-15 |
 | A5 | Kill switch | 2026-12-14 |
 | X2.4 | Unvalidated addresses travel marked | 2026-12-15 |
+| B-QA1 | ~~Browser end-to-end smoke in CI~~ — `dashboard/e2e/smoke.ts`, the `smoke` job of `ci.yml`, and `server/smoke-harness.test.ts` which fails if that job stops running it | 2026-12-16 |

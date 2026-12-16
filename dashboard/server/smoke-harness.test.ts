@@ -5,8 +5,9 @@
  * ============================================================================
  * WHY IT IS NEEDED
  *
- * `e2e/smoke.ts` loads every screen of the BUILT console in Chromium. It is
- * deliberately outside `npm test` — a vitest file needing a browser binary
+ * `e2e/smoke.ts` loads every screen of the BUILT console in Chromium — which no
+ * test in this suite can, because every one of them runs under jsdom and mounts
+ * a component rather than a build. It is deliberately outside `npm test` — a vitest file needing a browser binary
  * would skip on a laptop that has none, and this repository has already paid
  * for a skip nobody noticed: 33 assertions in `store-contract.test.ts` ran
  * nowhere for months, under green checks, because their gate was never

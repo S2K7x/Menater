@@ -145,7 +145,7 @@ jobs:
 
   # THE ONLY JOB THAT OPENS A BROWSER, AND WHY IT IS A JOB OF ITS OWN.
   #
-  # Every one of the console's 2,230 tests runs under jsdom and MOUNTS A
+  # Every one of the console's other tests runs under jsdom and MOUNTS A
   # COMPONENT. Three things that break a console are invisible from there: a
   # lazily-loaded chunk that does not arrive (jsdom mounts no build), horizontal
   # overflow (jsdom has no layout, so `scrollWidth` is always 0 and a reflow

@@ -3,9 +3,9 @@
  * browser, on every run of CI.
  *
  * ============================================================================
- * WHY A BROWSER, WHEN 2,230 TESTS ALREADY PASS
+ * WHY A BROWSER, WHEN THE SUITE ALREADY PASSES
  *
- * All of them run under jsdom, and every one of them MOUNTS A COMPONENT. Three
+ * Every test in it runs under jsdom, and every one of them MOUNTS A COMPONENT. Three
  * things that break a console are invisible from there, by construction:
  *
  *   1. A lazily-loaded chunk that does not arrive. `App.tsx` defers the Code
@@ -278,8 +278,18 @@ async function main(): Promise<void> {
     }
 
     const allowance = (url: string, status: number): boolean => {
+      // Fails CLOSED on anything that is not an address this harness can
+      // read: a `data:` or `blob:` URL throwing here would end the run with a
+      // stack trace instead of a named failure, which is the wrong shape for
+      // a harness whose whole subject is a failure that reads as success.
+      let pathname: string;
+      try {
+        pathname = new URL(url).pathname;
+      } catch {
+        return false;
+      }
       for (const [prefix, expected] of allowed) {
-        if (new URL(url).pathname.startsWith(prefix)) return status === expected;
+        if (pathname.startsWith(prefix)) return status === expected;
       }
       return false;
     };
