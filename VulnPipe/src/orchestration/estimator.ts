@@ -35,7 +35,12 @@
  * ============================================================================
  */
 
-import { buildRepoIndex, type RepoIndex } from '../mcp-server/repo-index.ts';
+import {
+  buildRepoIndex,
+  describeSkippedFile,
+  filesIndexed,
+  type RepoIndex,
+} from '../mcp-server/repo-index.ts';
 import { createServer } from '../mcp-server/server.ts';
 import { connectInProcess, type ContextProvider, type ListedRoute } from '../nodes/shared/mcp-client.ts';
 import { buildIdorPrompt, idorSystemPrompt } from '../nodes/idor/prompt.ts';
@@ -96,6 +101,7 @@ export interface ScanEstimate {
   target: {
     kind: ResolvedTarget['kind'];
     label: string;
+    /** Files actually READ. Lower than the number listed when one was skipped. */
     files_indexed: number;
     routes_found: number;
   };
@@ -199,7 +205,16 @@ export async function estimateScan(input: EstimateInput): Promise<ScanEstimate> 
   const locale = input.locale ?? DEFAULT_LOCALE;
   const t = messages(locale).estimate;
   const routes = input.routes;
-  const warnings: string[] = [...input.target.warnings, ...input.index.warnings.slice(0, 3)];
+  // The files that were NOT read come first and are never capped: the three-note
+  // cap below is for notes about what WAS indexed, and a file the reader could
+  // not open is a hole, not a note. An estimate is what an operator reads before
+  // paying, so a hole in the coverage cannot be the fourth item in a list of
+  // three.
+  const warnings: string[] = [
+    ...input.target.warnings,
+    ...input.index.skipped.map(describeSkippedFile),
+    ...input.index.warnings.slice(0, 3),
+  ];
   const assumptions: string[] = [];
 
   const probe = await probeRoutes(routes, input.provider, locale);
@@ -299,7 +314,7 @@ export async function estimateScan(input: EstimateInput): Promise<ScanEstimate> 
     target: {
       kind: input.target.kind,
       label: input.target.label,
-      files_indexed: input.index.files.length,
+      files_indexed: filesIndexed(input.index),
       routes_found: input.index.endpoints.length,
     },
     mode: input.mode,

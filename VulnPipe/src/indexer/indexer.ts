@@ -87,6 +87,63 @@ const TypeScript = require('tree-sitter-typescript');
 const { Query } = Parser;
 
 // ---------------------------------------------------------------------------
+// The source a parser will not take
+// ---------------------------------------------------------------------------
+
+/**
+ * The largest source `Parser.prototype.parse` accepts, in UTF-16 code units.
+ *
+ * The native side refuses anything at or past this length with the message
+ * `Invalid argument`, which names neither the file, nor its size, nor the
+ * limit. Bisected rather than quoted (tree-sitter 0.21.1, Node 22.23.5):
+ *
+ *   | length (code units) | result                       |
+ *   | 32,767              | parsed                       |
+ *   | 32,768              | throws `Invalid argument`    |
+ *
+ * **The unit is code units, not bytes, and that matters.** The obvious
+ * reading of a skip — `statSync(file).size` — is wrong for every source that
+ * is not pure ASCII: 32,767 three-byte characters are 98,301 bytes on disk
+ * and parse, while 32,768 ASCII ones are 32,768 bytes and do not. Measured on
+ * two-, three- and four-byte characters: the boundary sits at 32,768 of
+ * `source.length` in all of them.
+ *
+ * Raising it is possible — the same 47,598-character source parses when
+ * `parse` is handed `{ bufferSize: 1024 * 1024 }` — and it is NOT done here:
+ * the buffer costs memory on every call and raising it changes what is
+ * detected, so the number is a decision for a human (backlog `B-01`). Naming
+ * the limit is not a decision, and that is what this does.
+ */
+export const PARSE_LIMIT_CHARS = 32_768;
+
+/** `en-US` grouping, so a length reads as a length and not as an opaque run of digits. */
+function grouped(value: number): string {
+  return value.toLocaleString('en-US');
+}
+
+/**
+ * A source the parser will not take, refused before the call with the two
+ * numbers that decided it. Carries them as fields as well as in the message,
+ * so a caller can report the gap without parsing a sentence.
+ */
+export class SourceTooLargeError extends Error {
+  readonly file: string;
+  readonly chars: number;
+  readonly limit: number;
+
+  constructor(file: string, chars: number, limit: number = PARSE_LIMIT_CHARS) {
+    super(
+      `${file} is ${grouped(chars)} characters long and the code reader stops at ` +
+        `${grouped(limit)} characters per file, so it was not read.`
+    );
+    this.name = 'SourceTooLargeError';
+    this.file = file;
+    this.chars = chars;
+    this.limit = limit;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Types du contrat de sortie
 // ---------------------------------------------------------------------------
 
@@ -591,6 +648,12 @@ function indexClass(classNode: TSNode, filePath: string, source: string): ClassD
 
 /** Indexe du code TypeScript en mémoire. `filePath` sert uniquement de label. */
 export function indexSource(source: string, filePath = '<memory>'): FileIndex {
+  // Refused here rather than by the native side, which answers `Invalid
+  // argument` and names nothing. `PARSE_LIMIT_CHARS` carries the measurement.
+  if (source.length >= PARSE_LIMIT_CHARS) {
+    throw new SourceTooLargeError(filePath, source.length);
+  }
+
   const parser = new Parser();
   parser.setLanguage(TypeScript.typescript);
   const tree = parser.parse(source);

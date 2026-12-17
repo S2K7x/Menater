@@ -17,6 +17,7 @@ they were — they are memory about live code, and rewriting them would lose it.
 
 | Night | Theme | Subject |
 |---|---|---|
+| [2026-12-17](2026-12-17.md) | Thursday · Bugs and debt | B-01 — a source file the code reader could not open, counted among the files it read |
 | [2026-12-16](2026-12-16.md) | Wednesday · Tests and QA | B-QA1 — 2,230 tests, all of them under jsdom, and the three things
 | [2026-12-15](2026-12-15.md) | Tuesday · Security | X2.4 — the premise the two addresses travel unfenced ON, and the |
 | [2026-12-14](2026-12-14.md) | Monday · Feature | A5, the kill switch — ROADMAP § 5's last item with no entry |

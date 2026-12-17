@@ -61,7 +61,7 @@ rule 1): a night that finds something new ADDS a row, and only then works on it
 | Id | Item (grep this title in `docs/archive/ROADMAP-detail.md`) | Theme | Sev | Human |
 |---|---|---|---|---|
 | B-ENG1 | Engine retry policy for `read` nodes (enrichment, model): a single 429 costs the verdict (D8) | Thu | med | yes (policy) |
-| B-01 | *A source file of 32,768 bytes or more is not indexed at all* — skipped whole, under a French warning | Thu | high | no |
+| B-01 | *A source file of 32,768 characters or more is not indexed at all* — **the half with no decision in it shipped 2026-12-17**: the skip is refused by name, measured, in English, and counted correctly by all four readers. What remains is `bufferSize`, a memory cost per `parse` that changes what is DETECTED | Thu | med | **yes** (the `bufferSize` number) |
 | B-02 | *A refused alert reads as one still arriving* — needs a `refused` case state | Thu | med | no |
 | B-03 | *`alert_id` is unconstrained at the door, and three readers rest on it* | Tue | med | no |
 | B-04 | *`css-reachability.test.ts` reads an erased import as a render-blocking edge* | Wed | low | no |
@@ -84,6 +84,7 @@ rule 1): a night that finds something new ADDS a row, and only then works on it
 | B-21 | *Two controls named « Copy » on one screen* — the « Save » pair on Settings → Assistant is still open | Sat | low | yes (product) |
 | B-22 | *The Rules tab skips a heading level in both states you click into* — **verify first**: C0.48 appears to have closed it; if so, move to Done | Sat | — | no |
 | B-23 | *A missing built asset answers `200` and `index.html`* — `serveStatic`'s route fallback guards `/api/` and not `/assets/`, so a half-deployed or partially-cached build reaches the browser as *Failed to fetch dynamically imported module* instead of a 404. Found by `B-QA1`'s smoke, measured on a socket | Thu | med | no |
+| B-24 | *A critical advisory in both halves' dev trees* — `vite` 8.3.0–8.3.6, [GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7), *network-exposed development server permits remote code execution*. Installed **8.3.5**, patched **8.3.7**, already inside `^8.2.1`: one lockfile bump per half. **The precondition is not met here** — the advisory needs the dev server exposed with `--host` or `server.host`, `dashboard/vite.config.ts` sets neither, and the Docker path serves a built bundle with no Vite in it. `npm audit` was **0 on both halves** at the 2026-12-16 baseline and **1 critical** on 2026-12-17 | Sun | high | no |
 
 ## Done
 
@@ -94,3 +95,4 @@ rule 1): a night that finds something new ADDS a row, and only then works on it
 | A5 | Kill switch | 2026-12-14 |
 | X2.4 | Unvalidated addresses travel marked | 2026-12-15 |
 | B-QA1 | ~~Browser end-to-end smoke in CI~~ — `dashboard/e2e/smoke.ts`, the `smoke` job of `ci.yml`, and `server/smoke-harness.test.ts` which fails if that job stops running it | 2026-12-16 |
+| B-01 (part) | ~~A file the code reader could not open is counted among the files it read~~ — `SourceTooLargeError` with the measurement, `RepoIndex.skipped` separate from `warnings` so no cap can drop it, and all four readers (`files_indexed`, the scan's progress sentence, `list_routes`, the MCP startup log) corrected. The `bufferSize` half stays open above | 2026-12-17 |

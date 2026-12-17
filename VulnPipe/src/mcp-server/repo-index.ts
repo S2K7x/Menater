@@ -16,7 +16,14 @@
 import { readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
-import { indexFile, type ClassDefinition, type ControllerIndex, type Endpoint } from '../indexer/indexer.ts';
+import {
+  indexFile,
+  PARSE_LIMIT_CHARS,
+  SourceTooLargeError,
+  type ClassDefinition,
+  type ControllerIndex,
+  type Endpoint,
+} from '../indexer/indexer.ts';
 
 /** Dossiers qu'on ne parcourt jamais : ni du code applicatif, ni du code à scanner. */
 const SKIPPED_DIRECTORIES = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', '.next']);
@@ -29,13 +36,66 @@ export interface IndexedEndpoint {
   controller: ControllerIndex;
 }
 
+/**
+ * A source file that was listed and could not be read.
+ *
+ * It travels in a field of its own rather than inside `warnings`, because the
+ * two are not the same kind of fact. A warning is a NOTE about what was
+ * indexed — an ambiguous class name, a partial parse — and a reader may
+ * reasonably show the first few of them. A skipped file is a HOLE in the
+ * index: its classes are missing, its routes are never listed, never resolved
+ * and never analysed, and no cap on a list of notes may drop it.
+ */
+export interface SkippedFile {
+  /** Path relative to the index root, with `/` separators. */
+  file: string;
+  /** Length in UTF-16 code units when the size is what refused it, `null` otherwise. */
+  chars: number | null;
+  /** The parser's limit, carried so a reader needs no constant of its own. */
+  limit: number;
+  /** The raw message the read failed with. Kept whole; never the sentence shown. */
+  reason: string;
+}
+
 export interface RepoIndex {
   root: string;
+  /** Every source file LISTED under the root — including the ones not read. */
   files: string[];
   /** Nom de classe -> définitions. Longueur > 1 = ambiguïté réelle à signaler. */
   classes: Map<string, ClassDefinition[]>;
   endpoints: IndexedEndpoint[];
   warnings: string[];
+  /** The files in `files` that contributed nothing. `files.length - skipped.length` were read. */
+  skipped: SkippedFile[];
+}
+
+/**
+ * The sentence an operator reads about one skipped file.
+ *
+ * Two branches, and the subtraction is asserted in both directions: a file the
+ * SIZE refused names the size and the limit, and a file refused for any other
+ * reason keeps its own reason. Borrowing the size sentence for a read that
+ * failed on something else would be a sentence reachable from a state it does
+ * not describe — the defect this whole change exists to remove, rebuilt inside
+ * its repair.
+ */
+export function describeSkippedFile(skipped: SkippedFile): string {
+  if (skipped.chars !== null) {
+    return (
+      `${skipped.file} was not read: it is ${skipped.chars.toLocaleString('en-US')} characters ` +
+      `long and the code reader stops at ${skipped.limit.toLocaleString('en-US')} characters per ` +
+      `file. Anything it contains is not in this report.`
+    );
+  }
+  return (
+    `${skipped.file} was not read (${skipped.reason}). Anything it contains is not in ` +
+    `this report.`
+  );
+}
+
+/** How many of the listed files were actually read. */
+export function filesIndexed(index: RepoIndex): number {
+  return index.files.length - index.skipped.length;
 }
 
 /** Liste récursivement les `.ts` indexables sous `root`. */
@@ -78,6 +138,7 @@ export function buildRepoIndex(root: string): RepoIndex {
   const classes = new Map<string, ClassDefinition[]>();
   const endpoints: IndexedEndpoint[] = [];
   const warnings: string[] = [];
+  const skipped: SkippedFile[] = [];
 
   for (const file of files) {
     const relativePath = relative(root, file).split(sep).join('/');
@@ -85,7 +146,15 @@ export function buildRepoIndex(root: string): RepoIndex {
     try {
       fileIndex = indexFile(file);
     } catch (error) {
-      warnings.push(`Fichier ignoré (${relativePath}) : ${(error as Error).message}`);
+      // A file that threw contributed no class and no route. That is a hole in
+      // the index, not a note about it: it is recorded as one, with the length
+      // that refused it when the length is what did.
+      skipped.push({
+        file: relativePath,
+        chars: error instanceof SourceTooLargeError ? error.chars : null,
+        limit: PARSE_LIMIT_CHARS,
+        reason: (error as Error).message,
+      });
       continue;
     }
 
@@ -118,7 +187,7 @@ export function buildRepoIndex(root: string): RepoIndex {
     }
   }
 
-  return { root, files, classes, endpoints, warnings };
+  return { root, files, classes, endpoints, warnings, skipped };
 }
 
 /**
