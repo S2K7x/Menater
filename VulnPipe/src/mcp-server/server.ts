@@ -43,7 +43,12 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
 
-import { buildRepoIndex, type RepoIndex } from './repo-index.ts';
+import {
+  buildRepoIndex,
+  describeSkippedFile,
+  filesIndexed,
+  type RepoIndex,
+} from './repo-index.ts';
 import {
   ContextResolutionError,
   DEFAULT_BYTE_BUDGET,
@@ -175,14 +180,25 @@ export function createServer(index: RepoIndex): McpServer {
         }));
 
       const unguardedCount = routes.filter((r) => r.is_unguarded).length;
+      // `index_warnings` are notes about what WAS indexed. A file that could
+      // not be opened is not one of them, and « No HTTP route was found in the
+      // indexed code » is true of the index and false of the project whose
+      // only controller was too large to read. The gap travels beside the
+      // routes, and it is named in the summary a node reads.
+      const notRead =
+        index.skipped.length === 0
+          ? ''
+          : ` ${index.skipped.map(describeSkippedFile).join(' ')}`;
       return okResult({
         total: routes.length,
         routes,
         index_warnings: index.warnings,
+        skipped_files: index.skipped,
         plain_language_summary:
-          routes.length === 0
+          (routes.length === 0
             ? 'No HTTP route was found in the indexed code.'
-            : `${routes.length} HTTP route(s) found in the project, ${unguardedCount} of them with no declared access control. Those are the ones that deserve attention first.`,
+            : `${routes.length} HTTP route(s) found in the project, ${unguardedCount} of them with no declared access control. Those are the ones that deserve attention first.`) +
+          notRead,
       });
     }
   );
@@ -206,8 +222,10 @@ export async function main(): Promise<void> {
   const { server, index } = createServerFromDirectory(root);
   // stdout est réservé au protocole MCP : tout log applicatif va sur stderr.
   console.error(
-    `[${SERVER_NAME}] ${index.files.length} fichier(s), ${index.classes.size} classe(s), ${index.endpoints.length} route(s) indexée(s).`
+    `[${SERVER_NAME}] ${filesIndexed(index)} file(s) read of ${index.files.length} listed, ` +
+      `${index.classes.size} class(es), ${index.endpoints.length} route(s) indexed.`
   );
+  for (const skipped of index.skipped) console.error(`[warn] ${describeSkippedFile(skipped)}`);
   for (const warning of index.warnings) console.error(`[warn] ${warning}`);
   await server.connect(new StdioServerTransport());
 }

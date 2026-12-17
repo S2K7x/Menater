@@ -8,7 +8,12 @@
 import { execFileSync } from 'node:child_process';
 import { relative, sep } from 'node:path';
 
-import { buildRepoIndex, type RepoIndex } from '../mcp-server/repo-index.ts';
+import {
+  buildRepoIndex,
+  describeSkippedFile,
+  filesIndexed,
+  type RepoIndex,
+} from '../mcp-server/repo-index.ts';
 import { createServer } from '../mcp-server/server.ts';
 import { connectInProcess, type ContextProvider, type ListedRoute } from '../nodes/shared/mcp-client.ts';
 import type { LlmClient } from '../nodes/shared/llm/types.ts';
@@ -401,11 +406,24 @@ export async function runScan(request: ScanRequest, options: PipelineOptions): P
 
   const { target, index, provider } = prepared;
 
+  // `index.files` is what was LISTED. A file the reader could not open
+  // contributes no class and no route, so counting it here told the operator
+  // we had read a file we never opened — and the only thing that said
+  // otherwise was a note the console hides behind « technical detail ». The
+  // count is now what was read, the gap is named in the same sentence, and the
+  // files are listed in the detail beside it.
+  const skippedSentences = index.skipped.map(describeSkippedFile);
+  const indexingDetail = [...target.warnings, ...skippedSentences].join(' ');
   emitter.emit(
     'indexing',
     'done',
-    t.indexingDone(index.files.length, index.endpoints.length, target.label),
-    { detail: target.warnings.join(' ') || undefined }
+    [
+      t.indexingDone(filesIndexed(index), index.endpoints.length, target.label),
+      index.skipped.length > 0 ? t.filesSkipped(index.skipped.length) : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
+    { detail: indexingDetail || undefined }
   );
 
   // --- 2. Serveur de contexte ----------------------------------------------

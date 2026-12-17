@@ -38,6 +38,8 @@ export interface Messages {
     indexingRunning: string;
     indexingFailed: string;
     indexingDone: (files: number, routes: number, target: string) => string;
+    /** Files listed and never opened. A hole in the coverage, not a technical detail. */
+    filesSkipped: (count: number) => string;
     contextDone: string;
     detectionIntro: string;
     routeExamining: (method: string, route: string) => string;
@@ -214,6 +216,12 @@ const EN: Messages = {
     indexingFailed: 'We could not read your code. The analysis stops here.',
     indexingDone: (files, routes, target) =>
       `We read ${files} file(s) and found ${routes} address(es) in ${target}.`,
+    // Beside `indexingDone`, never inside it: `files` is now what was READ, and
+    // this is what was not. It belongs in the sentence rather than in the
+    // event's `detail`, which the console only renders behind « technical
+    // detail » — a coverage gap nobody opens is a coverage gap nobody sees.
+    filesSkipped: (count) =>
+      `${count} file(s) could not be read, so nothing in them is in this report.`,
     contextDone: 'The links between the different parts of your code are mapped.',
     detectionIntro:
       "We are checking that nobody can read another user's data just by changing a number in the address.",
