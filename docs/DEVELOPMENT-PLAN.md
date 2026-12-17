@@ -118,7 +118,7 @@ Runs every night (Wednesday and Tuesday are its dedicated themes).
 
 | Layer | Tooling | State |
 |---|---|---|
-| Unit / integration | vitest — console 2249 tests, VulnPipe 573 | ✅ |
+| Unit / integration | vitest — console 2249 tests, VulnPipe 585 | ✅ |
 | Contract against real Postgres | `MENATER_TEST_PG` in CI | ✅ |
 | Real-pipeline integration | `pipeline-to-case.test.ts`, `injection.test.ts` | ✅ |
 | QA + stress | `VulnPipe npm run qa`, the real-stack pass | ✅ (re-run before alpha) |
@@ -177,8 +177,12 @@ known vulnerabilities or broken versions justify a dependency change.
 1. **Phase 6 / M1 → M2:** confirm the M1 gate (no `M1` item left in the
    backlog), then start M2 with its first self-contained slice — `S1.1`
    case status (open / in progress / closed by a human), server-side.
-2. **Phase 11:** `B-23`, found by the new browser smoke — a missing built asset
+2. **Phase 11, first:** `B-24` — a critical `vite` advisory
+   (GHSA-p4f5-76q4-ffq7) in both halves' dev trees. One lockfile bump per half
+   (8.3.5 → 8.3.7); the precondition (`--host`) is not met on any documented
+   MENATER install, so it is hygiene, not an exposure. A Sunday.
+3. **Phase 11:** `B-23`, found by the browser smoke — a missing built asset
    answers `200` and `index.html`. One guard beside `serveStatic`'s `/api/`
-   one; a Thursday.
-3. **Phase 4:** write `docs/threat-model.md` (`B-TM1`) on a Sunday or Tuesday.
-4. **Phase 2:** waits on a human (model key + real alerts).
+   one; a Thursday, and now two Thursdays old.
+4. **Phase 4:** write `docs/threat-model.md` (`B-TM1`) on a Sunday or Tuesday.
+5. **Phase 2:** waits on a human (model key + real alerts).

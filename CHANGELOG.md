@@ -19,6 +19,13 @@ since 2026-08-18) and in `docs/archive/ROADMAP-detail.md`.
 - A5 — the console says when the pipeline is acting, with one button that
   restores watch-only mode. ([2026-12-14](docs/nightly-log/2026-12-14.md))
 
+### Fixed
+- B-01 — a source file the code reader could not open is no longer counted
+  among the files it read: the estimate's `files_indexed`, the scan's progress
+  sentence and the `list_routes` answer all report the coverage gap, named in
+  English with the length that caused it.
+  ([2026-12-17](docs/nightly-log/2026-12-17.md))
+
 ### Changed
 - Project management moved to the SDLC pipeline structure: `ROADMAP.md`
   (short), `docs/DEVELOPMENT-PLAN.md`, `docs/BACKLOG.md`, `DECISIONS.md`,

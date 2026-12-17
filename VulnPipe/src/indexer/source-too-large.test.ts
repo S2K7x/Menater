@@ -335,9 +335,18 @@ describe("the scan's own progress stream", () => {
 
       const indexing = emitter.getHistory().find((e) => e.step === 'indexing' && e.status === 'done');
       expect(indexing).toBeDefined();
-      // It read one of the two, and the sentence says one.
-      expect(indexing!.plain_language).toContain('1 file');
-      expect(indexing!.plain_language).toMatch(/could not|not read|not analyz/i);
+      const sentence = indexing!.plain_language;
+
+      // Two claims, read out of the sentence SEPARATELY. The first version of
+      // this test asserted `toContain('1 file')` and a mutation putting the
+      // listed count back survived it: « We read 2 file(s) … 1 file(s) could
+      // not be read » contains « 1 file » perfectly well. The count of what was
+      // read and the count of what was not are two numbers, so they are two
+      // assertions.
+      expect(/read (\d+) file/.exec(sentence)?.[1]).toBe('1');
+      expect(/(\d+) file\(s\) could not be read/.exec(sentence)?.[1]).toBe('1');
+
+      // And the file itself in the detail beside it.
       expect(indexing!.detail ?? '').toContain('src/admin.controller.ts');
     } finally {
       rmSync(root, { recursive: true, force: true });

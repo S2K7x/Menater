@@ -101,6 +101,7 @@ export interface ScanEstimate {
   target: {
     kind: ResolvedTarget['kind'];
     label: string;
+    /** Files actually READ. Lower than the number listed when one was skipped. */
     files_indexed: number;
     routes_found: number;
   };
