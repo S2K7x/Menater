@@ -26,6 +26,13 @@ since 2026-08-18) and in `docs/archive/ROADMAP-detail.md`.
   English with the length that caused it.
   ([2026-12-17](docs/nightly-log/2026-12-17.md))
 
+### Performance
+- B-25 — the code-analysis vocabulary loses 63 keys no screen could reach, and
+  the sweep that forbids them now names all four catalogues and reads every
+  segment of a key's path instead of the last. Eager chunk 449.36 → 444.99 kB
+  raw, 131.93 → 130.41 kB gzipped; nothing rendered changes.
+  ([2026-12-18](docs/nightly-log/2026-12-18.md))
+
 ### Changed
 - Project management moved to the SDLC pipeline structure: `ROADMAP.md`
   (short), `docs/DEVELOPMENT-PLAN.md`, `docs/BACKLOG.md`, `DECISIONS.md`,

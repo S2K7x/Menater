@@ -118,7 +118,7 @@ Runs every night (Wednesday and Tuesday are its dedicated themes).
 
 | Layer | Tooling | State |
 |---|---|---|
-| Unit / integration | vitest — console 2249 tests, VulnPipe 585 | ✅ |
+| Unit / integration | vitest — console 2254 tests, VulnPipe 585 | ✅ |
 | Contract against real Postgres | `MENATER_TEST_PG` in CI | ✅ |
 | Real-pipeline integration | `pipeline-to-case.test.ts`, `injection.test.ts` | ✅ |
 | QA + stress | `VulnPipe npm run qa`, the real-stack pass | ✅ (re-run before alpha) |
@@ -180,9 +180,14 @@ known vulnerabilities or broken versions justify a dependency change.
 2. **Phase 11, first:** `B-24` — a critical `vite` advisory
    (GHSA-p4f5-76q4-ffq7) in both halves' dev trees. One lockfile bump per half
    (8.3.5 → 8.3.7); the precondition (`--host`) is not met on any documented
-   MENATER install, so it is hygiene, not an exposure. A Sunday.
+   MENATER install, so it is hygiene, not an exposure. A Sunday, and **two
+   nights old**: re-measured 2026-12-18, still 1 critical on each half.
 3. **Phase 11:** `B-23`, found by the browser smoke — a missing built asset
    answers `200` and `index.html`. One guard beside `serveStatic`'s `/api/`
-   one; a Thursday, and now two Thursdays old.
+   one; a Thursday, and now three Thursdays old.
 4. **Phase 4:** write `docs/threat-model.md` (`B-TM1`) on a Sunday or Tuesday.
-5. **Phase 2:** waits on a human (model key + real alerts).
+5. **Phase 11, a Friday:** `B-25`'s remaining half — nine dead `landing`
+   members (33 leaves, 2,052 characters) that the orphan rule cannot see
+   because their names are ordinary words. It needs a reader of accessor
+   expressions, not a sharper substring match.
+6. **Phase 2:** waits on a human (model key + real alerts).

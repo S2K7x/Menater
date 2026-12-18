@@ -60,8 +60,10 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { consoleDictionary } from '../i18n/console.ts';
+import { dictionary } from '../i18n/dictionary.ts';
 import { guideCatalogue } from '../i18n/guide.ts';
 import { messages } from '../../server/i18n.ts';
+import { explainTerm, severityLabel, translateStep } from '../vulnpipe/lib/step_translations.ts';
 
 const healthSource = readFileSync(
   join(process.cwd(), 'src/components/HealthPanel.tsx'), 'utf8');
@@ -103,7 +105,7 @@ describe('n8n is gone from the interface, not only from the code', () => {
     expect(consoleDictionary('en').health.engineTitle).toBe('Built-in engine');
   });
 
-  it('has no user-facing string naming n8n, in any of the three catalogues', () => {
+  it('has no user-facing string naming n8n, in any of the four catalogues', () => {
     const offenders = everyCatalogue()
       .filter(([, value]) => /\bn8n\b/i.test(value))
       .map(([path, value]) => `${path}: ${value.slice(0, 80)}`);
@@ -145,22 +147,33 @@ function leafKeys(node: unknown, path = ''): string[] {
  * itself. The second draft did exactly that, and the console-catalogue rule
  * below passed on a catalogue that still held four dead entries.
  *
- * THERE ARE THREE OF THEM SINCE THE GUIDE GOT ITS OWN. `i18n/guide.ts` holds
- * the seventeen sections — the largest body of prose this product ships to a
- * browser — and it was moved out of `i18n/console.ts` to take it off the first
- * paint. A sweep that walks the catalogues by NAME stops covering whatever
- * moves out of one, silently and on the day of the move: that is the defect
- * the block above this one was written for, so the third name is added here
- * rather than discovered later.
+ * THERE ARE FOUR OF THEM. `i18n/guide.ts` holds the seventeen sections — the
+ * largest body of prose this product ships to a browser — and it was moved out
+ * of `i18n/console.ts` to take it off the first paint. A sweep that walks the
+ * catalogues by NAME stops covering whatever moves out of one, silently and on
+ * the day of the move: that is the defect the block above this one was written
+ * for, so the third name was added rather than discovered later.
+ *
+ * AND THE FOURTH WAS MISSING FOR THE WHOLE LIFE OF THAT PARAGRAPH.
+ * `i18n/dictionary.ts` is the code-analysis vocabulary — 536 leaf keys, 31,675
+ * bytes of the eager chunk, the third-largest module in it behind `react-dom`
+ * and `console.ts`. It was in no rule here, and because it was not in this
+ * array it was in the CORPUS, which is strictly worse than being absent: a
+ * catalogue in the corpus vouches for key names, and `settings.console
+ * .languageHelp` of the console catalogue was reported by nothing for exactly
+ * that reason — `languageHelp` is also a key of the analysis catalogue, and
+ * one catalogue was testifying for another. That is the sentence two
+ * paragraphs up, come true on the one catalogue it did not name.
  */
 const CATALOGUES = [
   join('server', 'i18n.ts'),
   join('src', 'i18n', 'console.ts'),
   join('src', 'i18n', 'guide.ts'),
+  join('src', 'i18n', 'dictionary.ts'),
 ];
 
 /**
- * The three catalogues, each under the prefix its paths are reported with.
+ * The four catalogues, each under the prefix its paths are reported with.
  *
  * `guide.` is a PREFIX and not a frozen path on purpose: see the carve-out
  * below, which used to spell `docs.` and now names a whole catalogue.
@@ -169,6 +182,7 @@ const everyCatalogue = (): Array<[string, string]> => [
   ...strings(consoleDictionary('en')),
   ...strings(guideCatalogue('en')).map(([path, value]): [string, string] => [`guide.${path}`, value]),
   ...strings(messages('en')).map(([path, value]): [string, string] => [`server.${path}`, value]),
+  ...strings(dictionary('en')).map(([path, value]): [string, string] => [`analysis.${path}`, value]),
 ];
 
 const sourceText = (() => {
@@ -194,8 +208,20 @@ const sourceText = (() => {
  */
 const PUBLISH_VOCABULARY = /publish|publicat/i;
 
+/**
+ * The one entry where the verb is about somebody else.
+ *
+ * `analysis.glossary.OWASP` reads *« An organisation that publishes the
+ * reference list … »*, which is a fact about OWASP and not a claim that
+ * anything in this product has a publish step. Carved out by its exact key,
+ * which is stable — unlike an array index — and asserted in the other
+ * direction below, so a glossary that stopped saying it would make the
+ * carve-out fail rather than quietly widen the rule.
+ */
+const PUBLISHING_ORGANISATION = 'analysis.glossary.OWASP';
+
 describe('no screen describes a publish step this product does not have', () => {
-  it('has no user-facing string, on either side, claiming a workflow is published', () => {
+  it('has no user-facing string, in any catalogue, claiming a workflow is published', () => {
     const offenders = everyCatalogue()
       // The Guide is the one place the word belongs, because it is where the
       // product explains what it no longer has. Carved out by PREFIX rather
@@ -205,6 +231,7 @@ describe('no screen describes a publish step this product does not have', () => 
       // catalogue of its own the prefix IS that catalogue, which is narrower
       // than the old `docs.` — nothing else can now fall inside it.
       .filter(([path]) => !path.startsWith('guide.'))
+      .filter(([path]) => path !== PUBLISHING_ORGANISATION)
       .filter(([, value]) => PUBLISH_VOCABULARY.test(value))
       .map(([path, value]) => `${path}: ${value.slice(0, 80)}`);
     expect(offenders).toEqual([]);
@@ -217,22 +244,95 @@ describe('no screen describes a publish step this product does not have', () => 
       .filter(([, value]) => /no publish step/i.test(value));
     expect(explains.length).toBeGreaterThan(0);
   });
+
+  it('keeps the glossary entry its carve-out names, and keeps it about OWASP', () => {
+    const entry = everyCatalogue().find(([path]) => path === PUBLISHING_ORGANISATION);
+    expect(entry).toBeDefined();
+    expect(PUBLISH_VOCABULARY.test(entry![1])).toBe(true);
+  });
 });
 
-describe('neither catalogue carries a message nothing asks for', () => {
+/**
+ * The sections reached by KEY rather than by name, and therefore exempt.
+ *
+ * ============================================================================
+ * WHY AN EXEMPTION EXISTS AT ALL, AND WHY IT IS A SECTION AND NOT A KEY
+ *
+ * The rule below asks whether a key's NAME appears in product code. Three
+ * sections of the analysis catalogue are never named there, because they are
+ * indexed with a value computed at runtime:
+ *
+ *   · `steps[step]`       — `translateStep`, over `STEP_ORDER`
+ *   · `severity[severity]` — `severityLabel`, over a finding's own severity
+ *   · `glossary[term]`     — `explainTerm`, over a vulnerability name or an
+ *                            OWASP category read off a finding
+ *
+ * Every key in all three is live and none of them is mentioned by name.
+ * Delete a key the rule reports inside one of them and a screen loses a
+ * sentence, which is the opposite of what this file is for.
+ *
+ * MEASURED before the list was written (the whole point of `NIGHTLY.md`'s
+ * « do not widen an exemption list without measuring »): the analysis
+ * catalogue is read through a computed key in exactly those three places, and
+ * `src/vulnpipe/lib/step_translations.ts` is the only module that indexes it
+ * at all.
+ *
+ * AND THE LIST HOLDS TWO OF THE THREE, which is the part worth reading.
+ * `severity` needs no row today: its five member names are `critical`,
+ * `high`, `medium`, `low` and `info`, and every one of them appears in product
+ * code for unrelated reasons, so the rule has nothing to say about it —
+ * measured, not assumed. An exemption covering nothing is how an exemption
+ * becomes a hole, so it stays out until the day the rule reports it, and the
+ * last claim below is what forces that choice rather than letting a row be
+ * inherited. The same accident is why `glossary.OWASP` is not reported while
+ * its six siblings are: the acronym appears in a component.
+ *
+ * ASSERTED IN THE OTHER DIRECTION, through the real readers: if a section
+ * stops being reached by key, the claim goes red and the exemption has to be
+ * re-argued.
+ * ============================================================================
+ */
+const REACHED_BY_KEY = ['steps', 'glossary'];
+
+describe('no catalogue carries a message nothing asks for', () => {
   /**
    * A key nothing mentions is a string that cannot reach a screen — and the
    * twelve this caught were all describing a product that left. The typed
    * catalogue cannot see them: it refuses a key added on ONE side, and both
    * sides of a dead key agree with each other perfectly.
+   *
+   * EVERY NAMED SEGMENT HAS TO BE MENTIONED, not only the last one, and that
+   * is what the first version of this rule got wrong. `landing.faq.0.a` ends
+   * in `a`; `landing.costPoints.2.title` ends in `title`. Both read as used
+   * for ever, because the corpus is one concatenated string and those two
+   * letters are in it a thousand times — while `faq` and `costPoints`, the
+   * names a component would actually have to write to reach them, are in it
+   * nowhere. Measured: the last-segment form reports 48 keys of the analysis
+   * catalogue, the every-segment form 83, and the 35 it adds are 21 keys of
+   * dead landing-page prose (`costPoints`, `coverageColumns`, `faq`) plus the
+   * 14 of `steps` the exemption above covers. On the other three catalogues
+   * the two forms answer identically, so this is strictly a sharpening.
    */
-  const orphans = (catalogue: unknown): string[] =>
-    leafKeys(catalogue).filter((path) => {
-      const key = path.split('.').pop() as string;
-      // Array indices are positions, not names: `docs.sections.3` is reached
-      // by iterating, and no source file will ever contain the digit as a key.
-      return !/^\d+$/.test(key) && !sourceText.includes(key);
-    });
+  const orphans = (catalogue: unknown, exempt: string[] = []): string[] =>
+    leafKeys(catalogue)
+      .filter((path) => !exempt.includes(path.split('.')[0] as string))
+      .filter((path) =>
+        path.split('.').some((key) =>
+          // Array indices are positions, not names: `docs.sections.3` is
+          // reached by iterating, and no source file will ever contain the
+          // digit as a key.
+          !/^\d+$/.test(key) && !sourceText.includes(key)));
+
+  it('examined the whole corpus and every catalogue', () => {
+    // A sweep that finds nothing must not pass for the wrong reason: a corpus
+    // that failed to load, or a catalogue that came back empty, would make
+    // every claim below green over nothing at all.
+    expect(sourceText.length).toBeGreaterThan(400_000);
+    expect(leafKeys(messages('en')).length).toBeGreaterThan(100);
+    expect(leafKeys(consoleDictionary('en')).length).toBeGreaterThan(800);
+    expect(leafKeys(guideCatalogue('en')).length).toBeGreaterThan(250);
+    expect(leafKeys(dictionary('en')).length).toBeGreaterThan(400);
+  });
 
   it('mentions every key the server catalogue declares', () => {
     expect(orphans(messages('en'))).toEqual([]);
@@ -244,6 +344,34 @@ describe('neither catalogue carries a message nothing asks for', () => {
 
   it('mentions every key the Guide catalogue declares', () => {
     expect(orphans(guideCatalogue('en'))).toEqual([]);
+  });
+
+  it('mentions every key the analysis catalogue declares', () => {
+    expect(orphans(dictionary('en'), REACHED_BY_KEY)).toEqual([]);
+  });
+
+  it('reaches the computed sections by key, through their real readers', () => {
+    // `steps`: the two members no component names — the sweep reports them
+    // without the exemption, and `STEP_ORDER` is what renders them.
+    expect(translateStep('context_server', 'running', 'en'))
+      .toBe(dictionary('en').steps.context_server.running);
+    expect(translateStep('aggregation', 'done', 'en'))
+      .toBe(dictionary('en').steps.aggregation.done);
+    // `glossary`: indexed by a vulnerability name and by an OWASP category.
+    expect(explainTerm('IDOR', 'en')).toBe(dictionary('en').glossary.IDOR);
+    // `severity`: indexed by a finding's own level. Carries no exemption row;
+    // the claim is here so the third computed reader is written down too.
+    expect(severityLabel('critical', 'en').label).toBe(dictionary('en').severity.critical!.label);
+  });
+
+  it('exempts no section the rule would have nothing to say about', () => {
+    // A row that covers nothing is how an exemption becomes a hole: if a
+    // section stops carrying a key reached only by computation, the row has to
+    // be removed rather than left standing over live, named keys. This is also
+    // what keeps `severity` OUT of the list while its names keep colliding.
+    const unnecessary = REACHED_BY_KEY.filter(
+      (section) => orphans(dictionary('en'), REACHED_BY_KEY.filter((s) => s !== section)).length === 0);
+    expect(unnecessary).toEqual([]);
   });
 });
 
