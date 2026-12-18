@@ -43,18 +43,6 @@ export interface StepTranslation {
 }
 
 export interface Dictionary {
-  localeName: string;
-  app: {
-    tagline: string;
-    navHome: string;
-    navAnalysis: string;
-    navSettings: string;
-    navProducts: string;
-    navResources: string;
-    footerNote: string;
-    languageLabel: string;
-    menu: string;
-  };
   launcher: {
     title: string;
     kicker: string;
@@ -366,18 +354,9 @@ export interface Dictionary {
   landing: {
     kicker: string;
     title: string;
-    titleEm: string;
     lede: string;
-    ctaPrimary: string;
-    ctaSecondary: string;
     stats: Array<{ value: string; label: string }>;
-    problemKicker: string;
-    problemTitle: string;
-    problemLede: string;
     problems: Array<{ title: string; body: string }>;
-    flowKicker: string;
-    flowTitle: string;
-    flowLede: string;
     flowCaption: string;
     diagram: {
       localLabel: string;
@@ -400,41 +379,20 @@ export interface Dictionary {
       billed: string;
       dropped: string;
     };
-    stepsKicker: string;
-    stepsTitle: string;
-    stepsLede: string;
-    zonesKicker: string;
-    zonesTitle: string;
     zonesLede: string;
     zones: Array<{ range: string; title: string; body: string; tone: 'green' | 'orange' | 'red' }>;
-    costKicker: string;
     costTitle: string;
     costLede: string;
     funnel: Array<{ label: string; note: string; share: number }>;
-    costPoints: Array<{ title: string; body: string }>;
-    coverageKicker: string;
-    coverageTitle: string;
-    coverageLede: string;
-    coverageColumns: { name: string; what: string; status: string };
     coverage: Array<{ name: string; what: string; live: boolean }>;
     statusLive: string;
-    statusPlanned: string;
-    rulesKicker: string;
-    rulesTitle: string;
     rules: Array<{ title: string; body: string }>;
-    faqKicker: string;
-    faqTitle: string;
-    faq: Array<{ q: string; a: string }>;
-    finalTitle: string;
-    finalBody: string;
-    finalCta: string;
   };
   settings: {
     heading: string;
     lede: string;
     savedLocally: string;
     savedOnServer: string;
-    scanKicker: string;
     scanTitle: string;
     scanLede: string;
     defaultKindLabel: string;
@@ -468,7 +426,6 @@ export interface Dictionary {
     keyClearConfirm: (name: string) => string;
     keysNothingToSave: string;
     keysEffect: string;
-    arbitrationKicker: string;
     arbitrationTitle: string;
     arbitrationLede: string;
     bypassLabel: string;
@@ -478,7 +435,6 @@ export interface Dictionary {
     concurrencyLabel: string;
     concurrencyHelp: (min: number, max: number) => string;
     concurrencyWarning: string;
-    cacheKicker: string;
     cacheTitle: string;
     cachePersisted: string;
     cacheMemoryOnly: string;
@@ -491,7 +447,6 @@ export interface Dictionary {
     cacheForgetting: string;
     thresholdsTitle: string;
     thresholdsLede: string;
-    displayKicker: string;
     displayTitle: string;
     displayLede: string;
     editorLabel: string;
@@ -500,9 +455,6 @@ export interface Dictionary {
     technicalByDefaultHelp: string;
     explanationsLabel: string;
     explanationsHelp: string;
-    languageLabel: string;
-    languageHelp: string;
-    systemKicker: string;
     systemTitle: string;
     systemLede: string;
     serverLabel: string;
@@ -535,19 +487,6 @@ export interface Dictionary {
 }
 
 const EN: Dictionary = {
-  localeName: 'English',
-  app: {
-    tagline: "We check your code for security holes and explain what we find, without the jargon.",
-    navHome: 'Overview',
-    navAnalysis: 'Analysis',
-    navSettings: 'Settings',
-    navProducts: 'Pipeline',
-    navResources: 'Docs',
-    footerNote:
-      'You do not need to understand the code to use VulnPipe. Every technical term is translated, and the details stay folded until you ask for them.',
-    languageLabel: 'Language',
-    menu: 'Menu',
-  },
   launcher: {
     title: 'What do you want to check?',
     kicker: 'Start a scan',
@@ -913,20 +852,13 @@ const EN: Dictionary = {
   landing: {
     kicker: 'Automated security pipeline',
     title: 'Ship code.',
-    titleEm: 'Not holes.',
     lede:
       'VulnPipe reads the code you write — or the code an AI wrote for you — and tells you, in plain language, where somebody could get to data that is not theirs. No security background required, no raw report to decipher.',
-    ctaPrimary: 'Analyze my project',
-    ctaSecondary: 'See how it works',
     stats: [
       { value: '7', label: 'steps, all visible while they run' },
       { value: '10-15%', label: 'of findings ever reach the most capable model' },
       { value: '0', label: 'lines of JSON you have to read' },
     ],
-    problemKicker: 'The problem',
-    problemTitle: 'Code ships faster than it gets checked',
-    problemLede:
-      'Generating a working feature now takes minutes. Reviewing whether it leaks other people’s data still takes a specialist. That gap is where VulnPipe lives.',
     problems: [
       {
         title: 'Working is not the same as safe',
@@ -941,10 +873,6 @@ const EN: Dictionary = {
         body: 'Running a large model over an entire codebase at every push is what makes AI security tools expensive. Most of that work is spent confirming code that was obviously fine.',
       },
     ],
-    flowKicker: 'Architecture',
-    flowTitle: 'What actually happens to your code',
-    flowLede:
-      'Your code is read locally, understood as a graph, examined by specialised detectors, then filtered. Only the genuinely ambiguous cases are sent to the more capable model — and you see the whole path while it runs.',
     flowCaption:
       'Everything on the left of the filter runs on your machine or on low-cost models. The step that really spends tokens is the last one, and it only ever sees a shortlist.',
     diagram: {
@@ -968,12 +896,6 @@ const EN: Dictionary = {
       billed: 'sent to a model',
       dropped: 'dropped as noise',
     },
-    stepsKicker: 'Step by step',
-    stepsTitle: 'The seven steps, explained',
-    stepsLede:
-      'Each one is announced on screen while it runs, with what it is for. Nothing happens behind a spinner.',
-    zonesKicker: 'Confidence',
-    zonesTitle: 'Three zones, not a yes/no',
     zonesLede:
       'Every detector returns a confidence score rather than a verdict. That single decision is what keeps the cost down and the false alarms out: certainty costs no tokens, doubt is what deserves a second look.',
     zones: [
@@ -996,7 +918,6 @@ const EN: Dictionary = {
         tone: 'red',
       },
     ],
-    costKicker: 'Economics',
     costTitle: 'Why this costs almost nothing',
     costLede:
       'The most capable model is not a scanner, it is a referee. It is called once, at the end, on what survived every check that cost nothing.',
@@ -1006,29 +927,6 @@ const EN: Dictionary = {
       { label: 'Examined by a local or cheap model', note: 'the bulk of the analysis', share: 25 },
       { label: 'Sent to the most capable model', note: 'the only step that really spends', share: 12 },
     ],
-    costPoints: [
-      {
-        title: 'You see the bill before it exists',
-        body: 'Every scan starts with an estimate: addresses to check, calls needed, time and cost. Nothing is spent until you accept it.',
-      },
-      {
-        title: 'The obvious cases never reach a model',
-        body: 'A route with no user input and no database access is settled by a deterministic check. Free, instant, and impossible to hallucinate.',
-      },
-      {
-        title: 'Two engines, set separately',
-        body: 'The detector that runs on every address and the referee that runs once are configured independently — put the cheap model where the volume is.',
-      },
-      {
-        title: 'Everyday scans only look at what changed',
-        body: 'After the first full pass, incremental mode re-checks only the routes touched since a given version. That is the mode you live in.',
-      },
-    ],
-    coverageKicker: 'Coverage',
-    coverageTitle: 'What we check today',
-    coverageLede:
-      'We would rather do four things properly than claim ten. Here is the honest state of the detectors — what runs now, and what is next.',
-    coverageColumns: { name: 'Check', what: 'What it catches', status: 'Status' },
     coverage: [
       {
         name: 'IDOR',
@@ -1052,9 +950,6 @@ const EN: Dictionary = {
       },
     ],
     statusLive: 'Available',
-    statusPlanned: 'Planned',
-    rulesKicker: 'Our rules',
-    rulesTitle: 'Four commitments we design against',
     rules: [
       {
         title: 'Plain language first, always',
@@ -1073,34 +968,6 @@ const EN: Dictionary = {
         body: 'The estimate step reads your code and prices the work without calling a single model. You decide whether it happens.',
       },
     ],
-    faqKicker: 'Questions',
-    faqTitle: 'What people ask first',
-    faq: [
-      {
-        q: 'Do I need to understand security to read the report?',
-        a: 'No. Every finding is written for someone who does not code: what an attacker could do, and where to look for the fix. Technical terms never appear alone — each one is translated on the spot.',
-      },
-      {
-        q: 'Does my code leave my machine?',
-        a: 'Reading and indexing are always local. Whether anything leaves depends on the engine you pick in Settings: a local model keeps everything on your computer, a hosted one sends the relevant snippets of code. A public repository you point us at is cloned temporarily and deleted after the scan.',
-      },
-      {
-        q: 'What does a scan actually cost?',
-        a: 'You get the number before you commit to it. Only calls to hosted models spend tokens; the deterministic checks and any model running on your own machine spend none. Everyday incremental scans usually land in the fractions of a cent.',
-      },
-      {
-        q: 'Will it flood me with false alarms?',
-        a: 'That is what the filter and the second opinion exist for. Findings below the confidence floor are dropped, duplicates are merged, and the ambiguous ones are re-read against the real code before you ever see them.',
-      },
-      {
-        q: 'Which languages does it support?',
-        a: 'JavaScript and TypeScript today, including Express and NestJS style routes. The engine is language-agnostic by design, so other languages come without rewriting the pipeline.',
-      },
-    ],
-    finalTitle: 'Point it at your project',
-    finalBody:
-      'You will get an estimate first, then a running commentary, then a report you can actually act on.',
-    finalCta: 'Start an analysis',
   },
   settings: {
     heading: 'Settings',
@@ -1108,7 +975,6 @@ const EN: Dictionary = {
       'Everything here changes how the next scan behaves. Nothing is applied to a scan already running.',
     savedLocally: 'Kept in this browser',
     savedOnServer: 'Applied on the server',
-    scanKicker: 'Defaults',
     scanTitle: 'How scans start',
     scanLede: 'Prefill the launcher so the everyday scan is one click away.',
     defaultKindLabel: 'What you usually analyze',
@@ -1161,7 +1027,6 @@ const EN: Dictionary = {
     keyClearConfirm: (name) => `Remove the ${name} key? Any engine that needs it becomes unavailable.`,
     keysNothingToSave: 'Nothing to save: no field was filled in.',
     keysEffect: 'Stored on the server running the analysis, readable only by it.',
-    arbitrationKicker: 'Arbitration',
     arbitrationTitle: 'How findings are routed',
     arbitrationLede:
       'The filter sorts every finding by confidence before anything is billed. These are the thresholds it uses.',
@@ -1176,7 +1041,6 @@ const EN: Dictionary = {
       `Raising this shortens a scan by about as much, as long as your AI engine keeps up (${min}–${max}). It changes nothing to what is found, or to what it costs — only to how long you wait.`,
     concurrencyWarning:
       'Above 8, a free-tier engine will start refusing calls. Nothing is lost — they are retried — but the wait comes back, which is what you were trying to avoid.',
-    cacheKicker: 'Memory',
     cacheTitle: 'What is already known',
     cachePersisted:
       'Answers already given on code that has not changed are kept, and survive a restart. Change one line and the question is asked again — a stored answer can never apply to code that has moved.',
@@ -1193,7 +1057,6 @@ const EN: Dictionary = {
     cacheForgetting: 'Forgetting...',
     thresholdsTitle: 'Confidence thresholds',
     thresholdsLede: 'Fixed by design, shown so you know what happens to a finding.',
-    displayKicker: 'Display',
     displayTitle: 'What you see',
     displayLede: 'Reading preferences. They change nothing to what is analyzed.',
     editorLabel: 'My code editor',
@@ -1204,9 +1067,6 @@ const EN: Dictionary = {
       'Findings normally show the plain summary first. Turn this on if you read the code yourself.',
     explanationsLabel: 'Show "what is this for?" on every step',
     explanationsHelp: 'Keeps the per-step explanations unfolded during a scan.',
-    languageLabel: 'Language',
-    languageHelp: 'Applies to the interface and to everything the server writes for you.',
-    systemKicker: 'System',
     systemTitle: 'Status',
     systemLede: 'What the interface can reach right now.',
     serverLabel: 'Analysis service',

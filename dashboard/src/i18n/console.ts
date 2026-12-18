@@ -1004,8 +1004,6 @@ export interface ConsoleDictionary {
       window: string;
       windowHelp: string;
       forceDemo: string;
-      language: string;
-      languageHelp: string;
     };
     /** The in-console assistant's own section. */
   assistantSection: {
@@ -2418,8 +2416,6 @@ const EN: ConsoleDictionary = {
       window: 'Runs inspected',
       windowHelp: 'One alert costs about 5 runs: 120 covers roughly 24 alerts.',
       forceDemo: 'Force sample data (for a presentation)',
-      language: 'Language',
-      languageHelp: 'Applies to the whole screen, alerts and code analysis alike.',
     },
     assistantSection: {
       kicker: 'Assistant',
