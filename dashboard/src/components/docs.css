@@ -79,9 +79,21 @@
 
 /* The code-analysis diagrams, carried over from the old presentation page.
    Each scrolls in ITS OWN box: a 920 px wide SVG must not make the whole page
-   scroll on a phone. */
+   scroll on a phone.
+
+   `min-width: 0` ON THE FIGURE IS WHAT MAKES THAT SENTENCE TRUE, and without
+   it the sentence was false. The figure is a grid item, so it has
+   `min-width: auto` and refuses to become narrower than its content;
+   `.vp-diagram`'s `min-width: 720px` is that content, so the item floored the
+   single column at 720 px and the document measured 749 px at a 320 px
+   viewport the moment the Code-tab section was opened. The scroll box could
+   not help from inside — its width IS the figure's, so it had 720 px of box
+   around 720 px of drawing and nothing to scroll. The same trap as `.soc-nav`,
+   `.soc-subnav` and `.soc-table-wrap`, each of which says so in a comment of
+   its own; this was the fourth box of that shape without the line. Measured:
+   `min-width: 0` on `.soc-doc-scroll` instead leaves the page at 749 px. */
 .soc-doc-figures { margin-top: 24px; display: grid; gap: 24px; }
-.soc-doc-figures figure { margin: 0; }
+.soc-doc-figures figure { margin: 0; min-width: 0; }
 .soc-doc-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .soc-doc-figures figcaption {
   margin-top: 8px; color: var(--faint); font-size: 0.78rem; max-width: 80ch;
