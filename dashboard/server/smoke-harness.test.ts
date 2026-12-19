@@ -148,3 +148,45 @@ describe('the smoke covers every screen, by construction', () => {
     expect(Object.keys(TAB_SLUGS).length).toBeGreaterThanOrEqual(10);
   });
 });
+
+describe('the smoke measures a screen in the state it is read in', () => {
+  /**
+   * `B-26`. The reflow claim used to be made once per screen, with every
+   * disclosure CLOSED — and a closed `<details>` contributes nothing to the
+   * document's layout overflow, so that claim could not see the Guide going
+   * from 320 px to 749 px on one click. The step that opens them is why the
+   * defect is now catchable anywhere in the console rather than on the one
+   * screen somebody thought to look at, which is exactly the kind of step that
+   * disappears in a cleanup with nothing going red.
+   *
+   * These read TEXT, like every claim above: what proves the step WORKS is the
+   * job, which exits non-zero and takes the auto-merge with it.
+   */
+  it('opens the disclosures of every screen it loads', () => {
+    const source = smokeSource();
+    expect(source, 'the smoke no longer looks for a disclosure at all').toContain('details');
+    expect(
+      source,
+      'the smoke no longer clicks anything open: the reflow claim is back to '
+      + 'measuring one state of each screen, and not the state it is read in',
+    ).toMatch(/summary[\s\S]{0,400}\.click\(\)/);
+  });
+
+  it('measures the opened state against the width it asked for', () => {
+    // The ruler before the reading, the same pairing the closed state has:
+    // a viewport that is not the width requested makes an overflow number
+    // meaningless, and CDP has reported 349 px for a requested 320 before.
+    const source = smokeSource();
+    expect(source).toMatch(/innerWidth[\s\S]{0,600}with the folds open/);
+    expect(source).toMatch(/scrolls sideways once opened/);
+  });
+
+  it('carries a floor on how many it opened', () => {
+    // A step that clicked nothing agrees with every screen that scrolls
+    // sideways once it is read. The numbers are the measured ones (124 found,
+    // 118 open over the two widths), not a comfortable `> 0`.
+    const source = smokeSource();
+    expect(source).toMatch(/disclosures\s*<\s*\d{2,}/);
+    expect(source).toMatch(/opened\s*<\s*\d{2,}/);
+  });
+});

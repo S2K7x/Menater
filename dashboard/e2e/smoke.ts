@@ -301,6 +301,9 @@ async function main(): Promise<void> {
     const browser = await chromium.launch();
     const titles = new Map<Tab, string>();
     let loads = 0;
+    /** How many disclosures the run found, and how many it got open. */
+    let disclosures = 0;
+    let opened = 0;
 
     try {
       for (const width of WIDTHS) {
@@ -399,6 +402,62 @@ async function main(): Promise<void> {
             // A screen that fetched nothing at all was not served from here.
             fail(where, 'the page made no request: nothing was actually loaded');
           }
+
+          /* ----- and the same screen with its disclosures OPEN ----- */
+          //
+          // A closed `<details>` contributes nothing to the document's layout
+          // overflow. Measured on this build: the Guide answers 320 px with
+          // its sections closed and 749 px with the Code-tab one open, and the
+          // reflow claim above cannot tell those apart — so until now this
+          // harness measured one state of each screen, and not the state
+          // somebody reaches by reading it (`B-26`).
+          //
+          // Each fold is opened ONCE, and by a CLICK. `<details open>` is
+          // half-controlled in React — `Fold` re-asserts the value it was
+          // mounted with — so a harness that keeps clicking until everything
+          // is open fights the component instead of measuring it, and some
+          // folds legitimately close again. What is asserted is therefore the
+          // state that was REACHED, with the count reported: an honest
+          // "17 of 17 open" or "6 of 7".
+          const folds = await page.evaluate(() => {
+            const all = Array.from(document.querySelectorAll('details'));
+            let clicked = 0;
+            for (const fold of all) {
+              const summary = fold.querySelector(':scope > summary');
+              if (summary === null || fold.hasAttribute('open')) continue;
+              (summary as HTMLElement).click();
+              clicked++;
+            }
+            return { total: all.length, clicked };
+          });
+          for (let spin = 0; spin < 200 && inflight > 0; spin++) {
+            await new Promise((ok) => setTimeout(ok, 50));
+          }
+          // Two frames, so the layout the measurement reads is the one the
+          // clicks produced rather than the one before them.
+          await page.evaluate(
+            () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(null)))),
+          );
+          const unfolded = await page.evaluate(() => ({
+            innerWidth: window.innerWidth,
+            scrollWidth: document.documentElement.scrollWidth,
+            clientWidth: document.documentElement.clientWidth,
+            open: document.querySelectorAll('details[open]').length,
+          }));
+          if (folds.total > 0) {
+            if (unfolded.innerWidth !== width) {
+              fail(where, `the viewport is ${unfolded.innerWidth} px with the folds open, not ${width}`);
+            }
+            if (unfolded.scrollWidth > unfolded.clientWidth) {
+              fail(
+                where,
+                `scrolls sideways once opened (${unfolded.open} of ${folds.total} disclosures):`
+                + ` ${unfolded.scrollWidth} px of content in ${unfolded.clientWidth}`,
+              );
+            }
+          }
+          disclosures += folds.total;
+          opened += unfolded.open;
           for (const message of thrown) fail(where, `uncaught: ${message}`);
           for (const message of appErrors) fail(where, `the page logged an error: ${message}`);
           for (const r of refused) fail(where, `a request never connected: ${r}`);
@@ -476,10 +535,30 @@ async function main(): Promise<void> {
       );
     }
 
+    /**
+     * The floor on the opened state. A run that clicked nothing agrees with
+     * every screen that scrolls sideways once it is read — and this is a
+     * number, not a comfortable `> 0`: measured on this build, the console
+     * offers 124 disclosures over the two widths and this step gets 118 of
+     * them open — the six that close again are `Fold`s re-asserting the value
+     * they were mounted with, which is the documented behaviour and not a
+     * failure. A floor below what is already there is satisfied by a corpus
+     * this step is no longer in (`CLARITY.md` § 7), so the measured numbers go
+     * in rather than round ones; `>=` absorbs a screen that gains a fold, and
+     * a screen that loses one is exactly when somebody should look.
+     */
+    if (disclosures < 124) {
+      fail('the harness', `found ${disclosures} disclosures across the run, not the 124 measured`);
+    }
+    if (opened < 118) {
+      fail('the harness', `got ${opened} of ${disclosures} disclosures open, not the 118 measured`);
+    }
+
     console.log(
       `[smoke] screens  ${loads} loads — ${tabs.length} screens x ${WIDTHS.length} widths`
       + ` — ${distinct} distinct titles`,
     );
+    console.log(`[smoke] folds    ${opened} of ${disclosures} disclosures opened and re-measured`);
   } finally {
     server.kill('SIGTERM');
   }

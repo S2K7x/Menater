@@ -99,6 +99,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, screen, waitFor } from '@testing-library/react';
 
 import { render } from '../vulnpipe/test-utils.tsx';
+import { DocsPanel } from './DocsPanel.tsx';
 import { HealthPanel } from './HealthPanel.tsx';
 import { McpPanel } from './McpPanel.tsx';
 import type { HealthReport } from '../lib/types.ts';
@@ -109,6 +110,17 @@ afterEach(() => {
 });
 
 const css = (): string => readFileSync(join(import.meta.dirname, '..', 'styles.css'), 'utf8');
+
+/**
+ * The Guide's own sheet and the diagrams' own sheet. Both are co-located with
+ * the component that imports them (`docs.css` beside `DocsPanel.tsx`,
+ * `diagrams.css` beside `Diagrams.tsx`), so the rules about the figures are
+ * not in `styles.css` and never will be — `css-reachability.test.ts` is what
+ * keeps them out of the render-blocking sheet.
+ */
+const docsCss = (): string => readFileSync(join(import.meta.dirname, 'docs.css'), 'utf8');
+const diagramCss = (): string =>
+  readFileSync(join(import.meta.dirname, '..', 'vulnpipe', 'diagrams.css'), 'utf8');
 
 /** The address the diagnostic prints, in the shape the server sends it. */
 const ENGINE_URL = 'postgresql://n8n_soc:********@localhost:5432/menater';
@@ -221,5 +233,111 @@ describe('the path to paste into, at a phone width', () => {
     const p = container.querySelector('.soc-mcp-path');
     expect(p).toBeTruthy();
     expect(p!.textContent).toContain('claude_desktop_config.json');
+  });
+});
+
+/* ==========================================================================
+ * 4. The Guide's three diagrams — B-26
+ *
+ * The fourth place, and the first one the sweep above could not reach: the
+ * figures live inside the Guide's `<details>`, so the pass that walked the ten
+ * tabs and their sub-tabs measured the Guide with every section CLOSED, and a
+ * closed fold's content does not contribute to the document's layout overflow.
+ * One click on *The Code tab* and the document goes to 749 px.
+ *
+ * The mechanism is § 1's, one step further out. `.soc-doc-scroll` is given
+ * `overflow-x: auto` under a comment that states the intent — *« a 920 px wide
+ * SVG must not make the whole page scroll on a phone »* — and the FIGURE
+ * around it is a grid item, so it has `min-width: auto` and refuses to become
+ * narrower than its content. `.vp-diagram`'s `min-width: 720px` is that
+ * content. Measured in Chromium 1243 on this repository's own build, the Code
+ * tab's section opened by a click, transitions killed first:
+ *
+ *     viewport   figure   .soc-doc-scroll        document
+ *     320 px     720 px   720 wide, 720 to scroll    749     <- BEFORE
+ *     320 px     262 px   262 wide, 720 to scroll    320     <- AFTER
+ *     1280 px    1198 px  1198 / 1198               1280     unchanged
+ *
+ * The box only becomes a scroll box once something constrains its width, and
+ * nothing did: its width is the figure's. So it was 720 px of box holding
+ * 720 px of drawing, with `overflow-x: auto` on it and nothing to scroll —
+ * the same trap `docs/traps.md` records on `.soc-nav`, and that `.soc-subnav`
+ * and `.soc-table-wrap` each cite in a comment of their own. Four boxes of
+ * this shape carry the line; this was the fifth.
+ *
+ * Each remedy was measured alone, at 320 px, before one was chosen:
+ *
+ *     .soc-doc-figures figure { min-width: 0 }      320 px  ✓  svg stays 720
+ *     grid-template-columns: minmax(0, 1fr)         320 px  ✓  svg stays 720
+ *     .soc-doc-figures figure { overflow-x: auto }  320 px  ✓  caption scrolls too
+ *     .soc-doc-scroll { min-width: 0 }              749 px  ✗  unchanged
+ *     .vp-diagram { min-width: 0 }                  320 px  ✗  svg down to 262
+ *
+ * The fourth is the plausible fix that does nothing — the line has to be on
+ * the ITEM, not on the box inside it. The fifth is the plausible fix that
+ * works by throwing the drawing away: a 920-unit viewBox squeezed into 262 px
+ * is a diagram whose labels nobody can read, and it is the opposite of what
+ * `diagrams.css` asks for. Both are refused below, in opposite directions.
+ * ========================================================================== */
+
+describe('the Guide\'s diagrams, at a phone width', () => {
+  it('lets the figure holding one become narrower than the drawing', () => {
+    // RED before the fix. The claim is about the FIGURE, which is the grid
+    // item: `min-width: 0` anywhere else measured 749 px unchanged.
+    const block = /\.soc-doc-figures figure\s*\{([^}]*)\}/.exec(docsCss());
+    expect(block, '.soc-doc-figures figure has no rule at all').toBeTruthy();
+    expect(block![1]).toMatch(/min-width:\s*0/);
+  });
+
+  it('keeps the drawing at the width its labels need', () => {
+    // THE BOUNDARY, and it passes before and after on purpose. Letting the
+    // SVG shrink closes the overflow too, and it is the wrong trade: the
+    // figure is a 920-unit viewBox, so at 262 px the labels stop being
+    // legible. `diagrams.css` sets that floor deliberately; the page is made
+    // to fit by letting the box around it scroll, never by shrinking it.
+    const block = /\.vp-diagram\s*\{([^}]*)\}/.exec(diagramCss());
+    expect(block, '.vp-diagram has no rule at all').toBeTruthy();
+    const floor = /min-width:\s*(\d+)px/.exec(block![1]);
+    expect(floor, '.vp-diagram no longer declares a minimum width').toBeTruthy();
+    expect(Number(floor![1])).toBeGreaterThanOrEqual(520);
+  });
+
+  it('scrolls it inside the figure rather than on the page', () => {
+    // The mechanism the line above activates. Without `overflow-x` here the
+    // fix would be a figure clipped at 262 px, with 458 px of diagram the
+    // reader can reach by nothing at all.
+    expect(docsCss()).toMatch(/\.soc-doc-scroll\s*\{[^}]*overflow-x:\s*(auto|scroll)/);
+  });
+
+  it('puts every one of its figures in such a box, and there are three', () => {
+    // The coupling half, and the subtraction: a fourth figure added outside a
+    // scroll box is a fourth way for this page to scroll sideways, and the
+    // rules above would have nothing to say about it. Asserted in both
+    // directions — every figure is a box and a caption, and nothing wide on
+    // this screen sits outside a box.
+    //
+    // THE THIRD FIGURE IS NOT AN SVG, and the first version of this test said
+    // it was. `CostFunnel` renders `<ol class="vp-funnel">` — proportional
+    // bars, because a fixed-width SVG would crush its labels, which is its own
+    // comment's argument. So the claim is about the FIGURES, which is what the
+    // grid sizes, and the two drawings are counted separately rather than
+    // assumed.
+    const { container } = render(<DocsPanel />);
+    const figures = [...container.querySelectorAll('.soc-doc-figures > figure')];
+    expect(figures.length).toBe(3);
+    for (const figure of figures) {
+      const shape = [...figure.children].map((child) => child.tagName.toLowerCase());
+      expect(shape, `figure: ${figure.textContent?.slice(0, 40)}`).toEqual(['div', 'figcaption']);
+      const box = figure.firstElementChild!;
+      expect(box.classList.contains('soc-doc-scroll')).toBe(true);
+      expect(box.children.length).toBe(1);
+    }
+    const drawings = [...container.querySelectorAll('.vp-diagram')];
+    const funnels = [...container.querySelectorAll('.vp-funnel')];
+    expect(drawings.length).toBe(2);
+    expect(funnels.length).toBe(1);
+    for (const wide of [...drawings, ...funnels]) {
+      expect(wide.closest('.soc-doc-scroll')).toBeTruthy();
+    }
   });
 });

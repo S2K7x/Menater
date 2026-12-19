@@ -20,6 +20,12 @@ since 2026-08-18) and in `docs/archive/ROADMAP-detail.md`.
   restores watch-only mode. ([2026-12-14](docs/nightly-log/2026-12-14.md))
 
 ### Fixed
+- B-26 — the Guide no longer scrolls sideways on a phone once its code-analysis
+  section is opened: the figure around each diagram may now be narrower than
+  the drawing, so the box written to scroll it finally does. Document 749 → 320
+  px at a 320 px viewport, on all six themes; nothing moves at 1280 px. The
+  browser smoke now opens every disclosure of every screen and re-measures.
+  ([2026-12-19](docs/nightly-log/2026-12-19.md))
 - B-01 — a source file the code reader could not open is no longer counted
   among the files it read: the estimate's `files_indexed`, the scan's progress
   sentence and the `list_routes` answer all report the coverage gap, named in
