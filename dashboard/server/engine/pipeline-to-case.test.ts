@@ -48,7 +48,11 @@ const NOW = new Date('2026-09-04T10:00:00.000Z');
  * way a field-name mismatch can surface.
  */
 function assemble(
-  opts: { rules?: unknown[]; dedup?: boolean; live?: boolean; chatRefuses?: boolean } = {},
+  opts: {
+    rules?: unknown[]; dedup?: boolean; live?: boolean; chatRefuses?: boolean;
+    /** The deduplication store does not answer at all: the door leaves by `respond-500`. */
+    dedupDown?: boolean;
+  } = {},
 ) {
   const store = new MemoryRunStore();
   /** Every address the pipeline dialled, so a live run can be checked. */
@@ -105,7 +109,13 @@ function assemble(
       });
     }) as unknown as typeof globalThis.fetch,
     query: async (sql: string) => {
-      if (sql.includes('soc_ingested_alerts')) return [{ is_duplicate: opts.dedup === true }];
+      if (sql.includes('soc_ingested_alerts')) {
+        // THROWN, not answered falsely: `read-dedup` has to leave by its error
+        // port for the door to reach `respond-500`, and a stub that returns
+        // `is_duplicate: false` would exercise the accepting branch instead.
+        if (opts.dedupDown === true) throw new Error('connection refused');
+        return [{ is_duplicate: opts.dedup === true }];
+      }
       if (sql.includes('soc_tuning_rule')) return (opts.rules ?? []) as never[];
       if (sql.includes('INSERT INTO soc_audit_log')) {
         auditRow += 1;
@@ -138,7 +148,7 @@ function assemble(
 }
 
 /** Every run the store holds, with its steps — what `snapshot.ts` reads. */
-async function collect(store: MemoryRunStore) {
+async function collect(store: MemoryRunStore, at: Date = NOW) {
   const runs: RunRecord[] = await store.recentRuns({ limit: 200, inputOf: CASE_INPUTS });
   const steps: Map<string, StepRecord[]> = await store.stepsOfMany(
     runs.map((r) => r.id),
@@ -146,7 +156,7 @@ async function collect(store: MemoryRunStore) {
     // what an operator sees, so they must read the window production reads.
     { outputsOf: CASE_OUTPUTS },
   );
-  return buildCases(runs, steps, { limit: 200, locale: DEFAULT_LOCALE, now: () => NOW });
+  return buildCases(runs, steps, { limit: 200, locale: DEFAULT_LOCALE, now: () => at });
 }
 
 const ALERT = {
@@ -311,6 +321,241 @@ describe('a duplicate', () => {
     const stages = cases[0].stages.map((s) => s.workflow);
     expect(stages).toEqual(['01-Ingestion']);
     expect(cases[0].decision).toBeNull();
+  });
+});
+
+/**
+ * B-02 — what the door answered, on the two screens that report where a case
+ * stands.
+ *
+ * ============================================================================
+ * THE DEFECT, AND WHY NEITHER SCREEN COULD SEE IT
+ *
+ * `01-Ingestion` can end a case at the door in three documented ways: the
+ * schema refuses it (400), deduplication has already seen it, or the
+ * deduplication store does not answer (500). In all three the pipeline did
+ * exactly what it was built to do — it ANSWERED the sender — and nothing
+ * downstream will ever run.
+ *
+ * Measured through this harness before the fix:
+ *
+ *   · the case state fell through the whole ladder to `ingested`, which the
+ *     queue prints as « Received » — the same word as an alert that arrived
+ *     forty milliseconds ago and is still being enriched, and it stays that
+ *     way for ever;
+ *   · the chain's verdict was `stalled` for the thirty-minute window and
+ *     `running` after it, so a schema-refused alert raised *« 1 thing to look
+ *     at »* on the Tracking tab for half an hour and then claimed to be moving;
+ *   · `terminal_reason` — the field whose own type says *« a LEGITIMATE reason
+ *     for a stop before the audit »* — was `null` for all three. The one value
+ *     it did carry was `'audited'`, which `TerminalReason` never declared and
+ *     `queue.terminalReasons` has no sentence for, so every COMPLETED chain
+ *     rendered an empty paragraph and the three sentences written for the
+ *     stops that do exist were unreachable.
+ *
+ * The three branches are read off the same three node outputs `noteFor`
+ * already reads for its stage note. That note is the only place the reason has
+ * ever appeared, and it is prose on the case card: a sentence is not a reader,
+ * so the queue and the Tracking tab could not act on it.
+ * ============================================================================
+ */
+
+/** An alert whose source address is present and is not an address. */
+const REFUSED = {
+  alert_id: 'E2E-REFUSED',
+  rule_name: 'Outbound connection to a flagged destination',
+  severity: 'high',
+  timestamp: NOW.toISOString(),
+  raw_log: 'firewall: deny tcp 10.0.0.9 -> 185.220.101.5:443',
+  // The mapping bug this door exists to name: a hostname where an address goes.
+  source_ip: 'workstation-of-jean',
+  host: 'web-01',
+};
+
+/** The three legitimate stops `TerminalReason` declares, spelled out here. */
+const TERMINAL_REASONS = ['schema_rejected', 'duplicate', 'dedup_down'];
+
+describe('an alert the door refused', () => {
+  it('does not read as one still arriving', async () => {
+    const { engine, store } = assemble();
+    const run = await engine.start(
+      '01-ingestion', { ...REFUSED, source: 'generic' }, REFUSED.alert_id,
+    );
+
+    // THE REFUSAL REALLY HAPPENED, and it is the schema's: the sender was told
+    // what was wrong with its alert rather than handed a blanket 202.
+    const response = await engine.responseOf(run.id);
+    expect(response?.status).toBe(400);
+    expect(JSON.stringify(response?.body)).toMatch(/invalid_source_ip/);
+
+    const { cases } = await collect(store);
+    expect(cases).toHaveLength(1);
+    const c = cases[0];
+
+    // The state an operator reads first. It was `ingested` — « Received ».
+    expect(c.state).toBe('refused');
+
+    // AND IT IS NOT `failed`. A rejection is the pipeline working; dressing it
+    // as a technical failure is the mirror of dressing a failure as a success,
+    // and it would put the alert in the queue's « Technical failure » filter
+    // beside chains that really broke.
+    expect(c.state).not.toBe('failed');
+    expect(c.errors).toHaveLength(0);
+
+    // Nothing downstream ran, which is what makes `refused` the whole story.
+    expect(c.stages.map((s) => s.workflow)).toEqual(['01-Ingestion']);
+    expect(c.enrichment).toBeNull();
+    expect(c.decision).toBeNull();
+    expect(c.routing_outcome).toBeNull();
+    expect(c.executed).toBe(false);
+
+    // THE FLOOR UNDER THE NEW STATE: the reason is still on the card, in the
+    // stage note, and it still names the field. A state that replaced the
+    // sentence would have been a worse console than the one with the bug.
+    expect(c.stages[0].note).toContain('invalid_source_ip');
+  });
+
+  it('is a chain that stopped by design, not one that is running', async () => {
+    const { engine, store } = assemble();
+    await engine.start('01-ingestion', { ...REFUSED, source: 'generic' }, REFUSED.alert_id);
+
+    // Read THREE DAYS later, which is the state this defect lived in: the
+    // 30-minute stall window has long closed and the chain claimed `running`.
+    const { trace } = await collect(store, new Date(NOW.getTime() + 3 * 24 * 3600_000));
+    expect(trace.chains).toHaveLength(1);
+    const chain = trace.chains[0];
+
+    expect(chain.terminal_reason).toBe('schema_rejected');
+    expect(chain.verdict).toBe('complete');
+    expect(chain.verdict).not.toBe('running');
+    // `break_at` is for a step that ran and handed NOTHING on. This step handed
+    // nothing on because it never reached the handoff at all — `absent`, not
+    // `empty` — so the Tracking tab must not accuse it of breaking.
+    expect(chain.break_at).toBeNull();
+    // The four stages that never ran are still listed as never having run.
+    expect(chain.missing).toEqual([
+      '02-Enrichment', '03-AI-Decision', '04-Action-Routing', '05-Audit-Log',
+    ]);
+  });
+
+  /*
+   * THE STALL WINDOW IS NOT DRIVEN HERE, and the reason is a property of this
+   * harness rather than a choice. `MemoryRunStore` stamps `endedAt` with the
+   * REAL clock while `startedAt` comes from the injected one, so every
+   * `duration_ms` this file produces is the distance between its fixture date
+   * and today — measured, 9,638,094,934 ms — and `idle_ms` comes out NEGATIVE.
+   * A claim about `stalled` written here is GREEN against the very defect it
+   * was written for, which is the one thing a test may not be. It lives in
+   * `cases.test.ts`, where both timestamps are the test's own.
+   */
+});
+
+describe('the other two stops the door can take', () => {
+  it('names a duplicate as a duplicate', async () => {
+    const { engine, store } = assemble({ dedup: true });
+    await engine.start('01-ingestion', { ...ALERT, source: 'generic' }, ALERT.alert_id);
+
+    const { cases, trace } = await collect(store, new Date(NOW.getTime() + 3 * 24 * 3600_000));
+    expect(trace.chains[0].terminal_reason).toBe('duplicate');
+    expect(trace.chains[0].verdict).toBe('complete');
+    // IT IS NOT `refused`. The alert was not refused, it was already known —
+    // and the remedy is nothing at all, where a refusal's remedy is a mapping
+    // fix. The queue's own word for it stays open (`B-30`).
+    expect(cases[0].state).not.toBe('refused');
+  });
+
+  it('names a deduplication store that did not answer', async () => {
+    const { engine, store } = assemble({ dedupDown: true });
+    const run = await engine.start('01-ingestion', { ...ALERT, source: 'generic' }, ALERT.alert_id);
+
+    // The door answered 500: the sender is told to come back, which is the one
+    // of the three outcomes that is the console's fault and not the sender's.
+    expect((await engine.responseOf(run.id))?.status).toBe(500);
+
+    const { cases, trace } = await collect(store, new Date(NOW.getTime() + 3 * 24 * 3600_000));
+    expect(trace.chains[0].terminal_reason).toBe('dedup_down');
+    expect(trace.chains[0].verdict).toBe('complete');
+    expect(cases[0].state).not.toBe('refused');
+  });
+});
+
+describe('a chain that reached the audit', () => {
+  it('carries no terminal reason, because it did not stop before the audit', async () => {
+    const { engine, store } = assemble();
+    await engine.start('01-ingestion', { ...ALERT, source: 'generic' }, ALERT.alert_id);
+
+    const { trace } = await collect(store);
+    const chain = trace.chains[0];
+    expect(chain.verdict).toBe('complete');
+    // IT WAS `'audited'`: a fourth value, outside the union the field is typed
+    // with, which `queue.terminalReasons` cannot look up — so the paragraph
+    // under every completed chain rendered empty. The field's own comment says
+    // « a legitimate reason for a stop BEFORE the audit »; an audited chain has
+    // none, and saying so is the whole of the fix on this branch.
+    expect(chain.terminal_reason).toBeNull();
+  });
+
+  it('wins over a refusal the same alert id was once given', async () => {
+    // A sender that fixes its mapping and re-sends under the same `alert_id`
+    // leaves the case with TWO 01-Ingestion runs, and the run that got through
+    // is the one that describes it. WHICH of the two is « second » is not
+    // decided here — the engine's clock is frozen, so both carry the same
+    // `startedAt` and `recentRuns` breaks the tie on their UUIDs. That is why
+    // the rule is « an acceptance clears the stop » and not « the last run
+    // wins », and why the two orders are driven in `cases.test.ts`.
+    const { engine, store } = assemble();
+    await engine.start('01-ingestion', { ...REFUSED, source: 'generic' }, REFUSED.alert_id);
+    await engine.start(
+      '01-ingestion',
+      { ...REFUSED, source_ip: '185.220.101.5', source: 'generic' },
+      REFUSED.alert_id,
+    );
+
+    const { cases, trace } = await collect(store);
+    expect(cases).toHaveLength(1);
+    // It went all the way this time, so neither screen may still call it refused.
+    expect(cases[0].state).toBe('closed');
+    expect(trace.chains[0].terminal_reason).toBeNull();
+    expect(trace.chains[0].verdict).toBe('complete');
+  });
+});
+
+describe('every terminal reason the console writes', () => {
+  /**
+   * THE SUBTRACTION, in both directions and with a floor on what it examined.
+   *
+   * `queue.terminalReasons` holds one sentence per declared reason and the
+   * catalogue is typed from the union, so a reason with no sentence fails the
+   * typecheck. What the typecheck cannot see is a reason the BUILDER invents —
+   * `terminal_reason` reached the browser as `'audited'` for the whole life of
+   * the field, and the renderer looks it up with `t.terminalReasons[reason]`,
+   * which answers `undefined` and prints nothing.
+   */
+  it('is one the type declares, over all four outcomes of the door', async () => {
+    const seen = new Set<string>();
+    const scenarios: Array<[string, Parameters<typeof assemble>[0], Record<string, unknown>]> = [
+      ['audited', {}, ALERT],
+      ['refused', {}, REFUSED],
+      ['duplicate', { dedup: true }, ALERT],
+      ['dedup down', { dedupDown: true }, ALERT],
+    ];
+
+    for (const [name, opts, alert] of scenarios) {
+      const { engine, store } = assemble(opts);
+      await engine.start('01-ingestion', { ...alert, source: 'generic' }, String(alert.alert_id));
+      const { trace } = await collect(store, new Date(NOW.getTime() + 3 * 24 * 3600_000));
+      expect(trace.chains, name).toHaveLength(1);
+      const reason = trace.chains[0].terminal_reason;
+      if (reason !== null) {
+        expect(TERMINAL_REASONS, `${name} invented a terminal reason`).toContain(reason);
+        seen.add(reason);
+      }
+    }
+
+    // THE FLOOR: a sweep that produced no reason at all would pass the claim
+    // above by examining nothing. All three declared reasons are reachable,
+    // and this is what says the list is not one value short.
+    expect([...seen].sort()).toEqual([...TERMINAL_REASONS].sort());
   });
 });
 

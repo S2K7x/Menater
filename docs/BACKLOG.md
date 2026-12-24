@@ -62,7 +62,7 @@ rule 1): a night that finds something new ADDS a row, and only then works on it
 |---|---|---|---|---|
 | B-ENG1 | Engine retry policy for `read` nodes (enrichment, model): a single 429 costs the verdict (D8) | Thu | med | yes (policy) |
 | B-01 | *A source file of 32,768 characters or more is not indexed at all* — **the half with no decision in it shipped 2026-12-17**: the skip is refused by name, measured, in English, and counted correctly by all four readers. What remains is `bufferSize`, a memory cost per `parse` that changes what is DETECTED | Thu | med | **yes** (the `bufferSize` number) |
-| B-02 | *A refused alert reads as one still arriving* — needs a `refused` case state | Thu | med | no |
+| B-02 | *A refused alert reads as one still arriving* — needs a `refused` case state. **Measured 2026-12-25 through the real pipeline**: the door has THREE outcomes (`schema_rejected` 400, `duplicate`, `dedup_down` 500) and all three produce `state: 'ingested'` — « Received » — and a Tracking chain whose verdict is `running` for ever, with `terminal_reason: null`. The one value that field DOES carry is `'audited'`, which `TerminalReason` never declared and the catalogue has no sentence for, so every completed chain renders an empty `<p>` | Thu | med | no |
 | B-03 | *`alert_id` is unconstrained at the door, and three readers rest on it* | Tue | med | no |
 | B-04 | *`css-reachability.test.ts` reads an erased import as a render-blocking edge* | Wed | low | no |
 | B-05 | *The family of declarations with writers and no readers has no ruler* | Wed | low | no |

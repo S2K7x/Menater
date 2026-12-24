@@ -23,7 +23,7 @@
  */
 
 import type { Locale } from './dictionary.ts';
-import type { CaseRepository } from '../lib/types.ts';
+import type { CaseRepository, CaseState, TerminalReason } from '../lib/types.ts';
 
 export interface ConsoleDictionary {
   nav: {
@@ -279,14 +279,21 @@ export interface ConsoleDictionary {
       dwell: string;
       received: string;
     };
-    states: Record<
-      'ingested' | 'enriched' | 'decided' | 'awaiting_approval' | 'actioned' | 'closed' | 'failed',
-      string
-    >;
+    /**
+     * TYPED FROM THE UNION, not from a copy of it. Spelled out as seven
+     * literals this record agreed perfectly with a `CaseState` that had grown
+     * an eighth value, and `q.states[c.state]` would have rendered an EMPTY
+     * pill — which is how `terminal_reason` printed an empty paragraph for the
+     * whole life of that field. A typed catalogue refuses a key added on one
+     * side only; that is the point of having one.
+     */
+    states: Record<CaseState, string>;
     verdicts: Record<'false_positive' | 'true_positive' | 'needs_human', string>;
     waitingOnYou: (n: number) => string;
     nothingWaiting: string;
     pending: string;
+    /** Et le cas ou il n'y a rien a attendre : personne n'a demande. */
+    neverAsked: string;
     noAction: string;
     /**
      * Catalogue FERMÉ des actions du pipeline, en clair.
@@ -1087,7 +1094,7 @@ export interface ConsoleDictionary {
       'complete' | 'awaiting' | 'running' | 'broken' | 'stalled' | 'failed',
       string
     >;
-    terminalReasons: Record<'schema_rejected' | 'duplicate' | 'dedup_down', string>;
+    terminalReasons: Record<TerminalReason, string>;
     breakAt: (workflow: string) => string;
     idleFor: (duration: string) => string;
     missingSteps: (steps: string) => string;
@@ -1611,6 +1618,10 @@ const EN: ConsoleDictionary = {
       awaiting_approval: 'Waiting on you',
       actioned: 'Action run',
       closed: 'Closed',
+      // WHERE it happened, because that is the actionable half: the alert never
+      // entered triage and the fix is at the sender, not here. « Refused »
+      // alone would read next to an approval a human declined.
+      refused: 'Refused at entry',
       failed: 'Technical failure',
     },
     verdicts: {
@@ -1621,6 +1632,10 @@ const EN: ConsoleDictionary = {
     waitingOnYou: (n) => `${n} alert${n > 1 ? 's are' : ' is'} waiting on your approval.`,
     nothingWaiting: 'Nothing is waiting on you: no alert needs an approval.',
     pending: 'pending',
+    // « pending » beside « Refused at entry » is the same row saying a decision
+    // is coming and that nothing is coming. The model was never asked, and it
+    // never will be for this payload.
+    neverAsked: 'not asked',
     noAction: 'none',
     actions: {
       isolate_host_temporary: 'cut the host off the network (temporarily)',

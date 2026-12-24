@@ -48,9 +48,17 @@ const step = (runId: string, nodeId: string, output: unknown): StepRecord => ({
   startedAt: '2026-09-04T10:00:00.500Z', endedAt: '2026-09-04T10:00:00.900Z',
 });
 
-const build = (runs: RunRecord[], steps: StepRecord[]) =>
+const build = (
+  runs: RunRecord[],
+  steps: StepRecord[],
+  // WHEN THE SNAPSHOT IS READ. `stalled` is a WINDOW — five minutes of silence,
+  // up to the thirty an approval is allowed — so a claim about it has to be
+  // made at a chosen instant, and `pipeline-to-case.test.ts` cannot choose one:
+  // its store stamps `endedAt` off the real clock.
+  at = '2026-09-04T10:00:05.000Z',
+) =>
   buildCases(runs, new Map(runs.map((r) => [r.id, steps.filter((s) => s.runId === r.id)])), {
-    limit: 120, locale: DEFAULT_LOCALE, now: () => new Date('2026-09-04T10:00:05.000Z'),
+    limit: 120, locale: DEFAULT_LOCALE, now: () => new Date(at),
   });
 
 describe('the node contract', () => {
@@ -281,6 +289,129 @@ describe('stitching runs into a case', () => {
     const { trace, cases } = build([r], []);
     expect(trace.chains[0].verdict).toBe('awaiting');
     expect(cases[0].state).toBe('awaiting_approval');
+  });
+
+  it('never calls an alert the door refused a stalled chain', () => {
+    /*
+     * B-02, the half of it that only a clock can show. A chain refused at the
+     * door has no further step coming, so five minutes after it the console
+     * called it `stalled` and the Tracking tab raised « 1 thing to look at » —
+     * for thirty minutes, on an alert the pipeline had already answered with a
+     * 400. After the window it read `running` instead, for ever.
+     *
+     * The `validate` output is a FIXTURE here, and only here: that this is the
+     * field name the transform really writes is proved against the real
+     * workflows in `pipeline-to-case.test.ts`, which is where that class of
+     * defect belongs. What this file owns is the arithmetic around it.
+     */
+    const r = run({ id: 'r1', workflowId: '01-ingestion' });
+    const refusal = step('r1', 'validate', {
+      validation_ok: false,
+      errors: ['invalid_source_ip: not an IPv4/IPv6 literal'],
+    });
+
+    // TEN MINUTES: inside the stall window, which is where the false alarm was.
+    const inWindow = build([r], [refusal], '2026-09-04T10:10:00.000Z');
+    expect(inWindow.trace.chains[0].verdict).not.toBe('stalled');
+    expect(inWindow.trace.counts.stalled).toBe(0);
+    expect(inWindow.trace.counts.attention).toBe(0);
+    expect(inWindow.cases[0].state).toBe('refused');
+
+    // AND THE CONTROL, which is what says the window itself still works: the
+    // same silence with no answer from the door is exactly what `stalled` is
+    // for, and it must stay red.
+    const silent = build([run({ id: 'r2', workflowId: '02-enrichment' })], [],
+      '2026-09-04T10:10:00.000Z');
+    expect(silent.trace.chains[0].verdict).toBe('stalled');
+    expect(silent.trace.counts.attention).toBe(1);
+  });
+
+  it('stops calling an alert refused once a run of it got through, either way round', () => {
+    /*
+     * A sender that corrects its mapping and re-sends under the same
+     * `alert_id` leaves the case with TWO 01-Ingestion runs, and until the
+     * first enrichment output lands there is no sign of progress for
+     * `deriveState`'s ladder to prefer — so the door's answer is the only
+     * thing deciding.
+     *
+     * THE TWO RUNS MAY NOT BE ORDERED. Created in the same millisecond they
+     * come back in the order of their UUIDs (`MemoryRunStore.recentRuns`), and
+     * this builder's own tie-break is the pipeline's workflow order, which is
+     * equal for two runs of one workflow. So the claim is made in BOTH
+     * directions and expects the same answer: an acceptance clears the stop,
+     * and no refusal re-sets it.
+     */
+    const first = run({ id: 'r1', workflowId: '01-ingestion' });
+    const second = run({
+      id: 'r2', workflowId: '01-ingestion', startedAt: '2026-09-04T10:00:02.000Z',
+    });
+    const refusal = { validation_ok: false, errors: ['invalid_source_ip'] };
+    const accepted = { validation_ok: true, errors: [] };
+
+    for (const [a, b] of [[refusal, accepted], [accepted, refusal]] as const) {
+      const { cases, trace } = build([first, second], [
+        step('r1', 'validate', a),
+        step('r2', 'validate', b),
+      ]);
+      expect(cases[0].state).toBe('ingested');
+      expect(trace.chains[0].terminal_reason).toBeNull();
+    }
+
+    // THE CONTROL: two runs the door refused BOTH times is still a refusal.
+    // Without it, "always clear the stop" would pass the pair above.
+    const { cases: bothRefused } = build([first, second], [
+      step('r1', 'validate', refusal),
+      step('r2', 'validate', refusal),
+    ]);
+    expect(bothRefused[0].state).toBe('refused');
+  });
+
+  it('does not call a case that reached the audit refused, when the window cut', () => {
+    /*
+     * WHERE `refused`'s RUNG IN THE LADDER IS OBSERVABLE, and it is a real
+     * state rather than a hypothetical: the window holds the last 120 runs and
+     * `window.truncated` exists to say so. It can cut between an old
+     * 01-Ingestion and the 02 that followed it, so a case can carry a NEW
+     * refusal of the same `alert_id` beside four stages that plainly ran.
+     *
+     * Printing « Refused at entry » over five green stages would contradict
+     * the card under it, which is why `refused` sits under every sign of
+     * progress and not above them.
+     */
+    const runs = [
+      run({ id: 'r2', workflowId: '02-enrichment', startedAt: '2026-09-04T09:00:01.000Z' }),
+      run({ id: 'r3', workflowId: '03-ai-decision', startedAt: '2026-09-04T09:00:02.000Z' }),
+      run({ id: 'r4', workflowId: '04-action-routing', startedAt: '2026-09-04T09:00:03.000Z' }),
+      // The old 01 aged out; this one is today's re-send, and the door said no.
+      run({ id: 'r9', workflowId: '01-ingestion', startedAt: '2026-09-04T10:00:00.000Z' }),
+    ];
+    const { cases } = build(runs, [
+      step('r2', 'assemble', {
+        enrichment: { shodan: { status: 'ok', source: 'shodan' } },
+        enrichment_meta: {
+          sources_ok: ['shodan'], sources_skipped: [], sources_unavailable: [], degraded: false,
+        },
+      }),
+      step('r4', 'audit-record', { routing_outcome: 'shadow_logged' }),
+      step('r9', 'validate', { validation_ok: false, errors: ['invalid_source_ip'] }),
+    ]);
+
+    expect(cases[0].state).toBe('closed');
+    expect(cases[0].state).not.toBe('refused');
+  });
+
+  it('does not call an alert refused on a validate output it never read', () => {
+    /*
+     * UNREAD IS NOT REFUSED. `stepsOfMany` takes a PROJECTION — `CASE_OUTPUTS`
+     * — and a run still in flight has not written its `validate` step yet, so
+     * a missing output is the normal state of an alert that has only just
+     * arrived. Reading it as a refusal would put every alert in the first
+     * milliseconds of its life under « Refused at entry », which is this
+     * project's first trap family pointed straight back at the fix for it.
+     */
+    const { cases, trace } = build([run({ id: 'r1', workflowId: '01-ingestion' })], []);
+    expect(cases[0].state).toBe('ingested');
+    expect(trace.chains[0].terminal_reason).toBeNull();
   });
 
   it('folds repeated identical stages instead of printing or hiding them', () => {

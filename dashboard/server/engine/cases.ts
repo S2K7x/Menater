@@ -43,7 +43,8 @@ import {
   CHAIN_STEPS, UNEXPECTED_ORPHANS,
   type AlertCase, type Approval, type CaseState, type ChainStep, type Decision,
   type Enrichment, type EnrichmentMeta, type ErrorEvent, type Severity,
-  type StageEvent, type TraceChain, type TraceExecution, type TraceReport, type TraceStep,
+  type StageEvent, type TerminalReason,
+  type TraceChain, type TraceExecution, type TraceReport, type TraceStep,
 } from '../../src/lib/types.ts';
 import { messages, type Locale } from '../i18n.ts';
 import { tagAttack } from './attack.ts';
@@ -493,20 +494,63 @@ function applyAlertFields(c: AlertCase, alert: Record<string, unknown>): void {
 }
 
 /**
+ * How the door answered: a LEGITIMATE stop before the audit, or `null`.
+ *
+ * ============================================================================
+ * THE SAME THREE BRANCHES AS THE STAGE NOTE, DELIBERATELY
+ *
+ * `01-Ingestion` can end a case in three documented ways — the schema refused
+ * it (400), deduplication had already seen it, or the deduplication store did
+ * not answer (500) — and in all three the pipeline did what it was built to do:
+ * it ANSWERED the sender, and nothing downstream will ever run.
+ *
+ * `noteFor` has read these same three node outputs, in this same order, since
+ * the day `validation_ok` was found being read as `valid`. But a stage note is
+ * PROSE on the case card: no screen can filter, rank or count on a sentence, so
+ * the queue went on printing « Received » and the Tracking tab went on calling
+ * the chain `running`. The fact had to become a value before two screens could
+ * act on it.
+ *
+ * ABSENT IS NOT ACCEPTED. A run whose `validate` output was not fetched answers
+ * `null` here, exactly as it does in `noteFor`: not read is not the same as not
+ * refused.
+ * ============================================================================
+ */
+function doorStop(steps: StepRecord[]): TerminalReason | null {
+  const validation = outputOf(steps, 'validate');
+  if (validation && validation.validation_ok === false) return 'schema_rejected';
+  const dedup = outputOf(steps, 'read-dedup');
+  if (dedup && dedup.is_duplicate === true) return 'duplicate';
+  if (outputOf(steps, 'respond-500')) return 'dedup_down';
+  return null;
+}
+
+/**
  * Where the case stands, from what actually happened.
  *
  * ORDER MATTERS AND IT IS NOT ALPHABETICAL. `awaiting_approval` outranks
  * everything below it because it is the only state that blocks a human, and
  * `failed` outranks the rest because a technical failure must not be dressed up
  * as a completed triage.
+ *
+ * `refused` sits at the BOTTOM, under every sign of progress, and that rung is
+ * reachable: the window holds the last 120 runs, so it can cut between an old
+ * 01-Ingestion and the 02 that followed it, leaving a case that visibly reached
+ * the audit beside a NEW refusal of the same `alert_id`. Calling that case
+ * refused would contradict the five stages printed under it. What `refused`
+ * replaces is the fall-through — `ingested` now means « received, and still on
+ * its way », which is what the queue prints it as.
  */
-function deriveState(c: AlertCase, waiting: boolean, failed: boolean): CaseState {
+function deriveState(
+  c: AlertCase, waiting: boolean, failed: boolean, refused: boolean,
+): CaseState {
   if (waiting) return 'awaiting_approval';
   if (failed) return 'failed';
   if (c.executed) return 'actioned';
   if (c.routing_outcome) return 'closed';
   if (c.decision) return 'decided';
   if (c.enrichment) return 'enriched';
+  if (refused) return 'refused';
   return 'ingested';
 }
 
@@ -536,6 +580,29 @@ export function buildCases(
   const executions: TraceExecution[] = [];
   const orphans: TraceExecution[] = [];
   const payloads = new Map<string, ReplayPayload>();
+  /**
+   * The door's answer, per alert — and AN ACCEPTANCE CLEARS IT.
+   *
+   * ==========================================================================
+   * NOT « THE LAST 01 RUN WINS », BECAUSE THERE MAY BE NO LAST ONE
+   *
+   * A sender that fixes its mapping and re-sends under the same `alert_id`
+   * leaves the case with two 01-Ingestion runs, and the obvious rule is that
+   * the second one describes it. That rule needs the two to be ORDERED, and
+   * two runs created in the same millisecond are not: `recentRuns` breaks that
+   * tie on the run's UUID, and this file's own tie-break is the pipeline's
+   * workflow order, which is equal for two runs of the same workflow. Measured
+   * — a mutation of the precedence came back green on one pass and red on the
+   * next, from nothing but which UUID sorted first.
+   *
+   * So the rule is written to give the SAME answer whichever way that coin
+   * falls, and to fall on the safe side of it: a run the door let through
+   * clears the case's stop, and no later refusal re-sets it. Telling an
+   * operator an alert was refused when the pipeline in fact accepted it and is
+   * triaging it is the one direction that costs something.
+   * ==========================================================================
+   */
+  const doorStops = new Map<string, TerminalReason | null>();
 
   // Oldest first: a case is a story, and the stages have to read in the order
   // they happened rather than in the order the query returned them.
@@ -631,6 +698,9 @@ export function buildCases(
         severity: asSeverity(alert.severity),
         raw_log: str(alert.raw_log),
       });
+      const stop = doorStop(steps);
+      if (stop === null) doorStops.set(alertId, null);
+      else if (!doorStops.has(alertId)) doorStops.set(alertId, stop);
       const tuning = outputOf(steps, 'tuning');
       if (tuning && tuning.closed_by_rule === true) {
         // `applyTuningRules` reports the ACTION it took, not a routing outcome:
@@ -858,7 +928,12 @@ export function buildCases(
   for (const c of cases.values()) {
     const waiting = c.stages.some((s) => s.status === 'waiting');
     const failed = c.stages.some((s) => s.status === 'error') || c.errors.length > 0;
-    c.state = deriveState(c, waiting, failed);
+    // ONLY THE SCHEMA REFUSAL BECOMES A STATE. A duplicate was not refused, it
+    // was already known, and the deduplication store's 500 is the console's own
+    // fault rather than the sender's — three different remedies, and the queue
+    // has one word to say them in. The other two are named on the Tracking tab
+    // by `terminal_reason` below; what the queue should call them is `B-30`.
+    c.state = deriveState(c, waiting, failed, doorStops.get(c.alert_id) === 'schema_rejected');
     // INFERRED from the rule name and the log, and labelled as inferred on the
     // card. A technique asserted without saying where it came from is the kind
     // of false rigour this product refuses everywhere else.
@@ -884,17 +959,36 @@ export function buildCases(
     const idle = now.getTime() - lastAt;
     const awaiting = steps.some((s) => s.status === 'waiting');
     const broken = steps.find((s) => s.handoff === 'empty');
-    const complete = c.audit !== null;
+    const audited = c.audit !== null;
+    /**
+     * A STOP BY DESIGN IS NOT A HOLE, and this field is how the tab says so.
+     *
+     * `TerminalReason`'s own comment reads *« a legitimate reason for a stop
+     * BEFORE the audit »*, and the catalogue carries one sentence for each of
+     * its three values. What this line wrote was `'audited'` — a fourth value
+     * the union never declared, reaching the browser through a cast, where
+     * `t.terminalReasons[reason]` answers `undefined` and the paragraph under
+     * every COMPLETED chain renders empty. So the field carried the one case it
+     * was written to exclude, and the three it exists for arrived as `null`.
+     */
+    const terminal = audited ? null : (doorStops.get(alertId) ?? null);
+    /** Reached the audit, or stopped where it was meant to. Neither is stuck. */
+    const settled = audited || terminal !== null;
     // The 30 approval minutes are NEVER counted as a stall: a pipeline waiting
     // for a person is working exactly as designed, and flagging it red would
-    // teach an operator to ignore the colour that matters.
-    const stalled = !awaiting && !complete && idle > STALL_AFTER_MS
+    // teach an operator to ignore the colour that matters. A chain the door
+    // answered is the same argument: it is not silent, it is finished — and
+    // counted as a stall it raised « something to look at » for half an hour on
+    // every alert a sender's mapping bug got refused.
+    const stalled = !awaiting && !settled && idle > STALL_AFTER_MS
       && idle < APPROVAL_GRACE_MS + STALL_AFTER_MS;
 
+    // `complete` covers both, which is what its own help sentence has always
+    // promised: *« The audit step was reached, or the stop was by design. »*
     const verdict: TraceChain['verdict'] = broken ? 'broken'
       : c.state === 'failed' ? 'failed'
         : awaiting ? 'awaiting'
-          : complete ? 'complete'
+          : settled ? 'complete'
             : stalled ? 'stalled' : 'running';
 
     return {
@@ -908,10 +1002,12 @@ export function buildCases(
       // necessarily broken — a duplicate legitimately stops at 01 — so this is
       // a list to READ beside the verdict, not a verdict of its own.
       missing: CHAIN_STEPS.filter((w) => !steps.some((s) => s.workflow === w)),
-      terminal_reason: complete ? 'audited' : null,
+      terminal_reason: terminal,
       break_at: broken ? broken.workflow : null,
       replayable: payloads.has(alertId),
-    } as TraceChain;
+      // NO `as TraceChain`. The cast was what let `'audited'` through: the
+      // field is typed to a closed union and the assertion silenced it.
+    };
   });
 
   const counts = {

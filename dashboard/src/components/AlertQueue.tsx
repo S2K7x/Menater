@@ -56,15 +56,25 @@ import { useI18n } from '../i18n/context.tsx';
 import { Explain, Term } from './Guidance.tsx';
 import { Icon } from './Icon.tsx';
 
-/** Ordre de tri : ce qui bloque un humain d'abord, puis ce qui a casse. */
+/**
+ * Ordre de tri : ce qui bloque un humain d'abord, puis ce qui a casse.
+ *
+ * `refused` SUIT `failed` et precede tout le reste : l'alerte n'est jamais
+ * entree dans le triage, rien ne la fera avancer, et la correction est chez
+ * l'emetteur. Un emetteur dont toutes les alertes sont refusees pour un bug de
+ * mapping doit lire exactement cela — tout en bas de la table, ce serait «
+ * elle n'est jamais arrivee », qui est le defaut que le tri `recent` existe
+ * deja pour corriger.
+ */
 const STATE_WEIGHT: Record<CaseState, number> = {
   awaiting_approval: 0,
   failed: 1,
-  decided: 2,
-  enriched: 3,
-  ingested: 4,
-  actioned: 5,
-  closed: 6,
+  refused: 2,
+  decided: 3,
+  enriched: 4,
+  ingested: 5,
+  actioned: 6,
+  closed: 7,
 };
 
 /**
@@ -303,9 +313,15 @@ function AlertQueueImpl({
                           ? 'soc-pill soc-pill-accent'
                           : c.state === 'failed'
                             ? 'soc-pill soc-pill-failed'
-                            : c.state === 'actioned'
-                              ? 'soc-pill soc-pill-info'
-                              : 'soc-pill soc-pill-neutral'
+                            : c.state === 'refused'
+                              // Ni `failed` (ce n'est pas une panne) ni neutre
+                              // (ce n'est pas « en cours »). Jeton existant,
+                              // deja porte par `stalled` sur l'onglet Suivi,
+                              // donc deja contraste sur les six themes.
+                              ? 'soc-pill soc-pill-warn'
+                              : c.state === 'actioned'
+                                ? 'soc-pill soc-pill-info'
+                                : 'soc-pill soc-pill-neutral'
                       }
                     >
                       {q.states[c.state]}
@@ -359,7 +375,13 @@ function AlertQueueImpl({
                         <Confidence value={c.decision.confidence} />
                       </div>
                     ) : (
-                      <span className="soc-faint">{q.pending}</span>
+                      // `pending` est une PROMESSE : une decision arrive. Elle
+                      // est fausse sur une alerte refusee a l'entree, ou 03 ne
+                      // tournera jamais — la ligne disait alors « Refused at
+                      // entry » et « pending » cote a cote.
+                      <span className="soc-faint">
+                        {c.state === 'refused' ? q.neverAsked : q.pending}
+                      </span>
                     )}
                   </td>
                   <td data-label={q.columns.action}>
