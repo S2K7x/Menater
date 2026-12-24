@@ -147,10 +147,28 @@ const FINGERPRINT = /-[A-Za-z0-9_]{6,}\.[^.]+$/;
  * directory is a `public/assets/` file that merely sits where built files do.
  * ============================================================================
  */
-function isFingerprinted(root: string, file: string): boolean {
+/**
+ * Is this resolved path inside the directory the BUILD writes to?
+ *
+ * ONE DEFINITION, TWO READERS THAT ASK OPPOSITE QUESTIONS OF IT: the cache
+ * policy asks it before trusting a NAME, and `serveStatic`'s route fallback
+ * asks it before deciding that a miss is a screen. Written once because
+ * `BUILD_DIR` spelled in two places is how the two start disagreeing — the
+ * same reason the gzip floor below is imported rather than restated.
+ *
+ * `BUILD_DIR` on its own is the directory itself, which the fallback refuses
+ * for the reason the `/api/` guard refuses a bare `/api`. It cannot change
+ * what the cache policy decides: that one is only ever asked about a path
+ * `statSync` already called a FILE.
+ */
+function underBuildDir(root: string, file: string): boolean {
   const rel = relative(root, file);
-  if (!rel.startsWith(BUILD_DIR + sep)) return false;
-  return FINGERPRINT.test(basename(rel));
+  return rel === BUILD_DIR || rel.startsWith(BUILD_DIR + sep);
+}
+
+function isFingerprinted(root: string, file: string): boolean {
+  if (!underBuildDir(root, file)) return false;
+  return FINGERPRINT.test(basename(file));
 }
 
 export interface StaticOptions {
@@ -164,7 +182,12 @@ export function hasBuiltUi(root: string | null): boolean {
 }
 
 /**
- * Sert un fichier, ou `index.html` pour toute route inconnue.
+ * Serves a file; renders `index.html` for an unknown route, and refuses one
+ * under `/api/` or the build directory.
+ *
+ * That sentence used to read "un fichier, ou `index.html` pour toute route
+ * inconnue", with `/api/` as its one exception. The second exception was the
+ * defect: see the guard on `underBuildDir` below.
  *
  * Returns `false` when there is nothing to serve: the caller then renders its
  * JSON 404, which is the right behaviour in development.
@@ -181,7 +204,8 @@ export function serveStatic(
   // JAMAIS L'INTERFACE SOUS `/api/`.
   //
   // Le repli de fin de fonction rend `index.html` pour toute route inconnue —
-  // c'est ce qu'on veut pour `/reglages`, jamais pour un appel d'API. Sans
+  // c'est ce qu'on veut pour `/reglages`, jamais pour un appel d'API, et
+  // jamais non plus sous le dossier de build (deuxième garde, plus bas). Sans
   // cette garde, un `GET /api/diagnostics` (la route existe, mais en POST)
   // received 200 and HTML: the client failed on "Unexpected token '<'"
   // instead of reading a 404 saying the route does not exist. In development
@@ -206,12 +230,40 @@ export function serveStatic(
   // Comparing the URL string against ".." would let encoded variants through.
   const inside = candidate === base || candidate.startsWith(base + sep);
 
-  const file =
-    inside && existsSync(candidate) && statSync(candidate).isFile()
-      ? candidate
-      // Unknown route: render the interface. This is a single-page
-      // application — `/settings` is not a file, it is a screen.
-      : join(base, 'index.html');
+  const found = inside && existsSync(candidate) && statSync(candidate).isFile();
+
+  // A MISS UNDER THE BUILD DIRECTORY IS A MISSING FILE, NEVER A SCREEN.
+  //
+  // The fallback below renders the interface for any route it does not
+  // recognise. That is right for `/settings`, and wrong here for the same
+  // reason it is wrong for `/api/`: nothing under `assets/` is a screen. A
+  // miss there is a half-deployed or partially-cached build — the exact case
+  // `React.lazy` and `SectionBoundary` exist for — and answering it with
+  // `200 text/html` reached the operator as *Failed to fetch dynamically
+  // imported module*, a parse error, instead of as the missing file it is.
+  //
+  // IT NEEDS NO ARGUMENT ABOUT `public/assets/`, which holds files the build
+  // did not make, and waiting for that argument is what kept this open: one
+  // that EXISTS is served by `found` above exactly as before, and one that
+  // does NOT exist is a miss whichever half would have written it. Neither is
+  // a screen — this console's routing lives entirely in the FRAGMENT
+  // (`src/lib/route.ts`: "a fragment is never sent to the server"), so `/` is
+  // the only navigation path this server is ever asked for.
+  //
+  // `no-store`, because a 404 is heuristically cacheable and the state this
+  // answer describes — a deployment still landing — is one that ends.
+  if (!found && underBuildDir(base, candidate)) {
+    res.writeHead(404, {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Cache-Control': 'no-store',
+    });
+    res.end('asset not found');
+    return true;
+  }
+
+  // Unknown route: render the interface. This is a single-page
+  // application — `/settings` is not a file, it is a screen.
+  const file = found ? candidate : join(base, 'index.html');
 
   const ext = extname(file);
   const isEntry = file.endsWith('index.html');

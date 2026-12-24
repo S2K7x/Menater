@@ -229,6 +229,141 @@ describe('le repli SPA n’attrape jamais /api/', () => {
 });
 
 /* ==========================================================================
+ * A MISS UNDER THE BUILD DIRECTORY IS A MISSING FILE, NEVER A SCREEN — B-23
+ *
+ * The fallback at the end of this module renders `index.html` for any path it
+ * cannot find, and it had exactly one guard: `/api/`, added because a `GET` on
+ * a POST-only route "received 200 and HTML: the client failed on `Unexpected
+ * token '<'` instead of reading a 404". `/assets/` has the same shape and had
+ * no guard, so a half-deployed or partially-cached build — the exact case
+ * `React.lazy` and `SectionBoundary` exist for — reached the operator as
+ * *Failed to fetch dynamically imported module* rather than as a missing file.
+ *
+ * WHY THIS NEEDED NO ARGUMENT ABOUT `public/assets/`, which is what the
+ * backlog row waited four Thursdays for. A file that EXISTS there is served
+ * exactly as before (`logo.png` below), and a file that does NOT exist is a
+ * miss whether the build would have written it or `public/` would have copied
+ * it — in neither case is it a screen. The console's routing lives entirely in
+ * the FRAGMENT (`src/lib/route.ts`: "a fragment is never sent to the server"),
+ * so the only navigation path this server is ever asked for is `/`.
+ *
+ * CLAIMED IN BOTH DIRECTIONS, because this guard keys on the DIRECTORY while
+ * the cache policy thirty lines above keys on the NAME, and the two must not
+ * be read as one rule: a missing fingerprinted name at the ROOT still renders
+ * the interface, and a missing unhashed name under `assets/` does not.
+ * ========================================================================== */
+
+describe('a miss under the build directory is a missing file (B-23)', () => {
+  it('answers 404, not the interface on 200', () => {
+    const { handled, state } = get('/assets/VulnPipeSection-Bg7TVLkf.js');
+    expect(handled).toBe(true);
+    expect(state.status).toBe(404);
+    // The symptom was the CONTENT TYPE as much as the status: a browser asked
+    // for JavaScript and was handed a web page.
+    expect(state.headers['Content-Type']).not.toMatch(/text\/html/);
+  });
+
+  it('refuses the build directory itself, as the `/api/` guard refuses `/api`', () => {
+    expect(get('/assets').state.status).toBe(404);
+  });
+
+  // "Looking for `..` in the URL is not enough, the encodings are many" is
+  // this module's own defence 1. It is just as true of this guard, which is
+  // why it reads the RESOLVED path and not the request's spelling of it.
+  it('sees through an encoded spelling of the same path', () => {
+    expect(get('/%61ssets/missing-a1b2c3.js').state.status).toBe(404);
+  });
+
+  it('lets no cache keep the refusal — the deployment finishes later', () => {
+    // A 404 is heuristically cacheable. A half-deployed build is the state
+    // this answer describes, and it is the state that is about to end.
+    //
+    // THE STATUS IS ASSERTED IN THE SAME CLAIM, and that is not belt and
+    // braces: `index.html` is `no-store` as well, so a check on the header
+    // alone passes against the UNFIXED module — measured, it was the one new
+    // claim of nine that did not go red. A test that cannot go red proves
+    // nothing, so this one names the state it is reading the header off.
+    const { state } = get('/assets/missing-a1b2c3.js');
+    expect(state.status).toBe(404);
+    expect(state.headers['Cache-Control']).toBe('no-store');
+  });
+
+  /* ---- The other direction: what must NOT have changed. ---- */
+
+  it('still serves a built asset that is there', () => {
+    const { state } = get('/assets/index-a1b2c3.js');
+    expect(state.status).toBe(200);
+    expect(state.headers['Content-Type']).toMatch(/javascript/);
+  });
+
+  it('still serves a `public/assets/` copy the build did not make', () => {
+    // Unhashed and under the build's own directory. Present is served, and
+    // the guard never had to decide who wrote it.
+    const { state } = get('/assets/logo.png');
+    expect(state.status).toBe(200);
+    expect(state.headers['Content-Type']).toBe('image/png');
+  });
+
+  it('still renders the interface for a navigation route', () => {
+    const { state } = get('/reglages');
+    expect(state.status).toBe(200);
+    expect(state.headers['Content-Type']).toMatch(/text\/html/);
+  });
+
+  it('leaves a missing FINGERPRINTED name at the root on the interface', () => {
+    // A hashed name at the root is a `public/` file that merely looks built —
+    // `isFingerprinted`'s own lesson. A miss there is an unknown route still.
+    const { state } = get('/index-a1b2c3.js');
+    expect(state.status).toBe(200);
+    expect(state.headers['Content-Type']).toMatch(/text\/html/);
+  });
+});
+
+/* ==========================================================================
+ * THE SAME CLAIM ON A REAL SOCKET
+ *
+ * The fake response reads a status back faithfully, and it CANNOT vouch for a
+ * body: `pipeline` into an object that is not a real `Writable` moves nothing.
+ * The defect's symptom was a 200 whose body was the index page, so the body is
+ * half of it — and this is how it was found, with one chunk removed from a
+ * real `dist/`. Reproduced the way it was measured, not the way it is easiest.
+ * ========================================================================== */
+
+describe('a missing built asset, as it travels (B-23)', () => {
+  let server: import('node:http').Server;
+  let base: string;
+
+  beforeEach(async () => {
+    const { createServer } = await import('node:http');
+    server = createServer((req, res) => {
+      if (!serveStatic(req, res, new URL(req.url ?? '/', 'http://x').pathname, { root })) {
+        res.writeHead(404).end();
+      }
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+    base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  });
+
+  afterEach(async () => {
+    await new Promise<void>((r) => server.close(() => r()));
+  });
+
+  it('is a 404 with no page in it, and the chunk beside it still arrives', async () => {
+    const gone = await fetch(`${base}/assets/VulnPipeSection-Bg7TVLkf.js`);
+    expect(gone.status).toBe(404);
+    expect(gone.headers.get('content-type')).not.toMatch(/text\/html/);
+    expect(await gone.text()).not.toMatch(/doctype/i);
+
+    // The floor on what was examined: the same server, one path along, still
+    // serves the build. A guard that refused everything would pass the test
+    // above and fail this one.
+    const there = await fetch(`${base}/assets/index-a1b2c3.js`);
+    expect(there.status).toBe(200);
+    expect(await there.text()).toBe('console.log(1)');
+  });
+});
+
+/* ==========================================================================
  * COMPRESSION — ON A REAL SOCKET, DELIBERATELY
  *
  * The fake response above is enough to read a header back, and it cannot
