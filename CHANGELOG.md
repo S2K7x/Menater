@@ -20,6 +20,12 @@ since 2026-08-18) and in `docs/archive/ROADMAP-detail.md`.
   restores watch-only mode. ([2026-12-14](docs/nightly-log/2026-12-14.md))
 
 ### Fixed
+- B-23 — a request for a built asset that is not there now answers `404`
+  instead of `200` and the index page: a half-deployed or partially-cached
+  build reaches the operator as a missing file, not as *Failed to fetch
+  dynamically imported module*. The route fallback's exceptions are a closed
+  list, and `/assets/` joins `/api/` on it.
+  ([2026-12-24](docs/nightly-log/2026-12-24.md))
 - B-26 — the Guide no longer scrolls sideways on a phone once its code-analysis
   section is opened: the figure around each diagram may now be narrower than
   the drawing, so the box written to scroll it finally does. Document 749 → 320

@@ -318,10 +318,14 @@ async function main(): Promise<void> {
           const refused: string[] = [];
           /**
            * EVERY response, not only the refusals. A resource Chromium
-           * reports as failed may well have been answered 200 — a missing
-           * built asset falls through `serveStatic`'s route fallback and
-           * arrives as `index.html` — and "nothing recorded" would then be a
-           * sentence about a state that did not occur.
+           * reports as failed may well have been answered 200, and "nothing
+           * recorded" would then be a sentence about a state that did not
+           * occur. This run is what FOUND that happening: a missing built
+           * asset fell through `serveStatic`'s route fallback and arrived as
+           * `index.html` (`B-23`, fixed 2026-12-24, and the server now
+           * refuses a miss under its build directory). The reason to record
+           * every response outlives that fix — it is what tells an answered
+           * 200 from an unanswered request at all.
            */
           const answered = new Map<string, number[]>();
           let inflight = 0;
