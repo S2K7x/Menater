@@ -118,11 +118,11 @@ Runs every night (Wednesday and Tuesday are its dedicated themes).
 
 | Layer | Tooling | State |
 |---|---|---|
-| Unit / integration | vitest — console 2254 tests, VulnPipe 585 | ✅ |
+| Unit / integration | vitest — console 2270 tests, VulnPipe 585 | ✅ |
 | Contract against real Postgres | `MENATER_TEST_PG` in CI | ✅ |
 | Real-pipeline integration | `pipeline-to-case.test.ts`, `injection.test.ts` | ✅ |
 | QA + stress | `VulnPipe npm run qa`, the real-stack pass | ✅ (re-run before alpha) |
-| Browser end-to-end in CI | `dashboard/e2e/smoke.ts` — ten screens of the BUILD in Chromium at 320 px and 1280 px, each measured twice: as it loads, then with every disclosure opened by a click. The `smoke` job of `ci.yml` | ✅ `B-QA1`, 2026-12-16; the opened state `B-26`, 2026-12-19 |
+| Browser end-to-end in CI | `dashboard/e2e/smoke.ts` — ten screens of the BUILD in Chromium at 320 px and 1280 px, each measured twice: as it loads, then with every disclosure opened by a click. The `smoke` job of `ci.yml` | ✅ `B-QA1`, 2026-12-16; the opened state `B-26`, 2026-12-19. It found `B-23`, fixed 2026-12-24 |
 | Security | fencing, SSRF catalogues, body caps, redirects, audit chain | ✅ continuous (Tuesday) |
 | **Dependency audit in CI** | deliberately not automated (network, false reds) | decision `D18`, revisit before 1.0 |
 
@@ -177,15 +177,16 @@ known vulnerabilities or broken versions justify a dependency change.
 1. **Phase 6 / M1 → M2:** confirm the M1 gate (no `M1` item left in the
    backlog), then start M2 with its first self-contained slice — `S1.1`
    case status (open / in progress / closed by a human), server-side.
-2. **Phase 11, first, and tomorrow is its day:** `B-24` — a critical `vite`
-   advisory (GHSA-p4f5-76q4-ffq7) in both halves' dev trees. One lockfile bump
-   per half (8.3.5 → 8.3.7) with a per-resolution floor in `lockfile.test.ts`;
-   the precondition (`--host`) is not met on any documented MENATER install, so
-   it is hygiene, not an exposure. A Sunday, and **three nights old**:
-   re-measured 2026-12-19, still 1 critical on each half.
-3. **Phase 11:** `B-23`, found by the browser smoke — a missing built asset
-   answers `200` and `index.html`. One guard beside `serveStatic`'s `/api/`
-   one; a Thursday, and now four Thursdays old.
+2. **Phase 11, and it should no longer wait for a Sunday:** `B-24` — a critical
+   `vite` advisory (GHSA-p4f5-76q4-ffq7) in both halves' dev trees. One
+   lockfile bump per half (8.3.5 → 8.3.7) with a per-resolution floor in
+   `lockfile.test.ts`; the precondition (`--host`) is met on no documented
+   MENATER install, so it is hygiene, not an exposure. Re-measured 2026-12-24,
+   still 1 critical on each half, and **five nights old** — the Sunday it was
+   handed to (12-20) left no commit and no nightly file, nor did 12-21 → 12-23.
+3. **Phase 11, a Thursday:** `B-15` — the analysis relay has no deadline on
+   either hop. Recommended by twelve nights and taken by none, which now makes
+   it the oldest untaken item of its theme.
 4. **Phase 4:** write `docs/threat-model.md` (`B-TM1`) on a Sunday or Tuesday.
 5. **Phase 11, a Friday:** `B-25`'s remaining half — nine dead `landing`
    members (33 leaves, 2,052 characters) that the orphan rule cannot see

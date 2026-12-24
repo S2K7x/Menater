@@ -17,6 +17,7 @@ they were — they are memory about live code, and rewriting them would lose it.
 
 | Night | Theme | Subject |
 |---|---|---|
+| [2026-12-24](2026-12-24.md) | Thursday · Bugs and debt | B-23 — the route fallback had one exception, and `/assets/` had the same shape |
 | [2026-12-19](2026-12-19.md) | Saturday · Interface, clarity, accessibility | B-26 — the box written so a 920 px diagram would not scroll the page, and the page that scrolled anyway |
 | [2026-12-18](2026-12-18.md) | Friday · Performance and cost | B-25 — the fourth catalogue was in no sweep, and it was vouching for a third |
 | [2026-12-17](2026-12-17.md) | Thursday · Bugs and debt | B-01 — a source file the code reader could not open, counted among the files it read |

@@ -121,6 +121,25 @@ const BUILD_DIR = 'assets';
 const FINGERPRINT = /-[A-Za-z0-9_]{6,}\.[^.]+$/;
 
 /**
+ * Is this resolved path inside the directory the BUILD writes to?
+ *
+ * ONE DEFINITION, TWO READERS THAT ASK OPPOSITE QUESTIONS OF IT: the cache
+ * policy asks it before trusting a NAME, and `serveStatic`'s route fallback
+ * asks it before deciding that a miss is a screen. Written once because
+ * `BUILD_DIR` spelled in two places is how the two start disagreeing — the
+ * same reason the gzip floor below is imported rather than restated.
+ *
+ * `BUILD_DIR` on its own is the directory itself, which the fallback refuses
+ * for the reason the `/api/` guard refuses a bare `/api`. It cannot change
+ * what the cache policy decides: that one is only ever asked about a path
+ * `statSync` already called a FILE.
+ */
+function underBuildDir(root: string, file: string): boolean {
+  const rel = relative(root, file);
+  return rel === BUILD_DIR || rel.startsWith(BUILD_DIR + sep);
+}
+
+/**
  * Does this file's NAME prove its content cannot change?
  *
  * ============================================================================
@@ -147,25 +166,6 @@ const FINGERPRINT = /-[A-Za-z0-9_]{6,}\.[^.]+$/;
  * directory is a `public/assets/` file that merely sits where built files do.
  * ============================================================================
  */
-/**
- * Is this resolved path inside the directory the BUILD writes to?
- *
- * ONE DEFINITION, TWO READERS THAT ASK OPPOSITE QUESTIONS OF IT: the cache
- * policy asks it before trusting a NAME, and `serveStatic`'s route fallback
- * asks it before deciding that a miss is a screen. Written once because
- * `BUILD_DIR` spelled in two places is how the two start disagreeing — the
- * same reason the gzip floor below is imported rather than restated.
- *
- * `BUILD_DIR` on its own is the directory itself, which the fallback refuses
- * for the reason the `/api/` guard refuses a bare `/api`. It cannot change
- * what the cache policy decides: that one is only ever asked about a path
- * `statSync` already called a FILE.
- */
-function underBuildDir(root: string, file: string): boolean {
-  const rel = relative(root, file);
-  return rel === BUILD_DIR || rel.startsWith(BUILD_DIR + sep);
-}
-
 function isFingerprinted(root: string, file: string): boolean {
   if (!underBuildDir(root, file)) return false;
   return FINGERPRINT.test(basename(file));
