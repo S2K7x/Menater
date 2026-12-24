@@ -26,12 +26,37 @@ export type RecommendedAction = 'auto_close' | 'escalate' | 'isolate_host_tempor
  * lit en premier : elle dit ou en est le dossier, pas ce qu'il contient.
  */
 export type CaseState =
-  | 'ingested' // recu, pas encore enrichi
+  | 'ingested' // recu, pas encore enrichi — ET TOUJOURS EN ROUTE
   | 'enriched' // enrichissement termine
   | 'decided' // le modele a tranche
   | 'awaiting_approval' // en attente d'un humain — le seul etat qui bloque
   | 'actioned' // une action a ete executee
   | 'closed' // clos sans action (faux positif, shadow mode)
+  /**
+   * The entry point refused the alert, and nothing downstream will ever run.
+   *
+   * ==========================================================================
+   * WHY THIS IS NOT `ingested`, AND WHY IT IS NOT `failed` EITHER
+   *
+   * A case refused by `validateAlertSchema` has no enrichment, no decision and
+   * no routing outcome, so it used to fall through the whole ladder to
+   * `ingested` — which the queue prints as « Received », the same word as an
+   * alert that arrived forty milliseconds ago and is still being enriched. It
+   * stayed that way for ever, because nothing downstream was ever going to run
+   * for it: a refused alert sat among the live ones and never left.
+   *
+   * And it is not `failed`. A rejection is the pipeline WORKING — the sender
+   * was told which field was wrong, which is the whole point of answering 400
+   * instead of a blanket 202 — so dressing it as a technical failure is the
+   * mirror of dressing a failure as a success. The remedy is a mapping fix at
+   * the sender, not a replay here.
+   *
+   * It sits at the BOTTOM of `deriveState`'s ladder: any case that reached
+   * enrichment or beyond is not refused, whatever the door once said about an
+   * earlier payload carrying the same `alert_id`.
+   * ==========================================================================
+   */
+  | 'refused'
   | 'failed'; // une erreur technique a interrompu la chaine
 
 export type SourceStatus = 'ok' | 'skipped' | 'unavailable' | 'absent';
