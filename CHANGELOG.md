@@ -30,6 +30,15 @@ since 2026-08-18) and in `docs/archive/ROADMAP-detail.md`.
   ([2026-12-24-2](docs/nightly-log/2026-12-24-2.md))
 
 ### Fixed
+- B-02 — an alert the entry point refused no longer reads as one still
+  arriving. The queue carries a `refused` state — « Refused at entry », under
+  the technical failures and over everything still moving — instead of printing
+  « Received » for ever, and the Tracking tab names the three stops the door
+  can take (schema rejected, duplicate, deduplication store down) instead of
+  calling the chain `stalled` for thirty minutes and then `running`. The
+  terminal reason it used to carry, `'audited'`, was outside its own type and
+  rendered an empty paragraph under every completed chain.
+  ([2026-12-25](docs/nightly-log/2026-12-25.md))
 - B-23 — a request for a built asset that is not there now answers `404`
   instead of `200` and the index page: a half-deployed or partially-cached
   build reaches the operator as a missing file, not as *Failed to fetch

@@ -122,7 +122,7 @@ Runs every night (Wednesday and Tuesday are its dedicated themes).
 | Contract against real Postgres | `MENATER_TEST_PG` in CI | ✅ |
 | Real-pipeline integration | `pipeline-to-case.test.ts`, `injection.test.ts` | ✅ |
 | QA + stress | `VulnPipe npm run qa`, the real-stack pass | ✅ (re-run before alpha) |
-| Browser end-to-end in CI | `dashboard/e2e/smoke.ts` — ten screens of the BUILD in Chromium at 320 px and 1280 px, each measured twice: as it loads, then with every disclosure opened by a click. The `smoke` job of `ci.yml` | ✅ `B-QA1`, 2026-12-16; the opened state `B-26`, 2026-12-19. It found `B-23`, fixed 2026-12-24 |
+| Browser end-to-end in CI | `dashboard/e2e/smoke.ts` — ten screens of the BUILD in Chromium at 320 px and 1280 px, each measured twice: as it loads, then with every disclosure opened by a click. The `smoke` job of `ci.yml` | ✅ `B-QA1`, 2026-12-16; the opened state `B-26`, 2026-12-19. It found `B-23`, fixed 2026-12-24. **It measures no colour**, which is how `B-31` sat under AA at 1280 px on four themes |
 | Security | fencing, SSRF catalogues, body caps, redirects, audit chain | ✅ continuous (Tuesday) |
 | **Dependency audit in CI** | deliberately not automated (network, false reds) | decision `D18`, revisit before 1.0 |
 
@@ -183,11 +183,12 @@ known vulnerabilities or broken versions justify a dependency change.
    strings still saying *« shadow mode »* where `CLARITY.md` § 5 makes
    *watch-only mode* the interface's word. One wording pass; all three measured
    2026-12-19.
-3. **Phase 11, a Thursday:** `B-02` — a refused alert reads as one still
-   arriving (`deriveState` has seven values and none is *refused*, so the queue
-   prints « Received » for ever). It is now the oldest open `Thu` row with no
-   human in it: `B-15`'s number is a human's by 12-17's *do not redo*, and
-   `B-ENG1` and `B-01`'s remaining half are both `human: yes`.
+3. **Phase 7 / 11, a Saturday:** `B-31` — `.soc-pill-neutral` paints no
+   background, so the queue's State column is contrast-checked against whatever
+   is behind the row: **3.62 : 1 at 1280 px** on `punk` and `blued`, under AA,
+   and 4.75+ at 320 px where the card-mode row paints one — which is why the
+   narrow-viewport sweep never saw it. Measured on the real build 2026-12-25.
+   Same shape as `B-16`, and a Saturday could take both.
 4. **Phase 4:** write `docs/threat-model.md` (`B-TM1`) on a Sunday or Tuesday.
 5. **Phase 11, a Sunday — and it is a DECISION, not a night:** `B-20`, the
    maintenance npm. Three refreshes running (11-01, and 12-24's two halves)
