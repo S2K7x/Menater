@@ -346,10 +346,13 @@ const ADVISORY_FLOORS = [
     // all five entry points this package imports, against 1 on
     // `server/streamableHttp.js` — the control — which it does not import.
     // AND THE ADAPTER THIS ADVISORY IS ABOUT IS A SUBPATH THE CONTROL DOES NOT
-    // REACH EITHER: `hono/aws-lambda` resolves to `dist/adapter/aws-lambda/`,
-    // 0 loads on all five entry points AND 0 on `server/streamableHttp.js`,
-    // against 10 on a second control that imports it by name. Nothing in this
-    // repository runs on Lambda, and nothing behind it is a load balancer.
+    // REACH EITHER, which is the measurement worth taking per advisory rather
+    // than inheriting: `hono/aws-lambda` loads 0 times on all five entry points
+    // AND 0 times on `server/streamableHttp.js` — the control that DOES load
+    // hono, once, and loads `dist/helper/websocket/index.js` when it does —
+    // against 6 adapter files (of 8 hono loads) on a second control that
+    // imports `hono/aws-lambda` by name. Nothing in this repository runs on
+    // Lambda, and nothing in front of it is a load balancer.
     floor: '4.13.26',
   },
   {
