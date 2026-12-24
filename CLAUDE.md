@@ -175,7 +175,7 @@ npm run smoke          # ten screens of dist/ in Chromium (needs playwright on
                        # NODE_PATH; CI job `smoke`, never in npm test — D19)
 
 # VulnPipe (from VulnPipe/)
-npm test               # ~585 tests
+npm test               # ~587 tests
 npm run qa             # QA + stress pass, 36 checks
 
 # Docker

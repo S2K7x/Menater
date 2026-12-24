@@ -118,7 +118,7 @@ Runs every night (Wednesday and Tuesday are its dedicated themes).
 
 | Layer | Tooling | State |
 |---|---|---|
-| Unit / integration | vitest — console 2270 tests, VulnPipe 585 | ✅ |
+| Unit / integration | vitest — console 2270 tests, VulnPipe 587 | ✅ |
 | Contract against real Postgres | `MENATER_TEST_PG` in CI | ✅ |
 | Real-pipeline integration | `pipeline-to-case.test.ts`, `injection.test.ts` | ✅ |
 | QA + stress | `VulnPipe npm run qa`, the real-stack pass | ✅ (re-run before alpha) |
@@ -177,25 +177,30 @@ known vulnerabilities or broken versions justify a dependency change.
 1. **Phase 6 / M1 → M2:** confirm the M1 gate (no `M1` item left in the
    backlog), then start M2 with its first self-contained slice — `S1.1`
    case status (open / in progress / closed by a human), server-side.
-2. **Phase 11, and it should no longer wait for a Sunday:** `B-24` — a critical
-   `vite` advisory (GHSA-p4f5-76q4-ffq7) in both halves' dev trees. One
-   lockfile bump per half (8.3.5 → 8.3.7) with a per-resolution floor in
-   `lockfile.test.ts`; the precondition (`--host`) is met on no documented
-   MENATER install, so it is hygiene, not an exposure. Re-measured 2026-12-24,
-   still 1 critical on each half, and **five nights old** — the Sunday it was
-   handed to (12-20) left no commit and no nightly file, nor did 12-21 → 12-23.
-3. **Phase 11, a Thursday:** `B-15` — the analysis relay has no deadline on
-   either hop. Recommended by twelve nights and taken by none, which now makes
-   it the oldest untaken item of its theme.
-4. **Phase 4:** write `docs/threat-model.md` (`B-TM1`) on a Sunday or Tuesday.
-5. **Phase 11, a Friday:** `B-25`'s remaining half — nine dead `landing`
-   members (33 leaves, 2,052 characters) that the orphan rule cannot see
-   because their names are ordinary words. It needs a reader of accessor
-   expressions, not a sharper substring match.
-6. **Phase 7 / 11, a Saturday:** `B-27` — two headings named « Metrics » on the
+2. **Phase 7 / 11, a Saturday:** `B-27` — two headings named « Metrics » on the
    Metrics tab (the levels are right, the names collide, and the distinguishing
    word is already printed in the kicker beside it) and the two catalogue
    strings still saying *« shadow mode »* where `CLARITY.md` § 5 makes
    *watch-only mode* the interface's word. One wording pass; all three measured
    2026-12-19.
+3. **Phase 11, a Thursday:** `B-02` — a refused alert reads as one still
+   arriving (`deriveState` has seven values and none is *refused*, so the queue
+   prints « Received » for ever). It is now the oldest open `Thu` row with no
+   human in it: `B-15`'s number is a human's by 12-17's *do not redo*, and
+   `B-ENG1` and `B-01`'s remaining half are both `human: yes`.
+4. **Phase 4:** write `docs/threat-model.md` (`B-TM1`) on a Sunday or Tuesday.
+5. **Phase 11, a Sunday — and it is a DECISION, not a night:** `B-20`, the
+   maintenance npm. Three refreshes running (11-01, and 12-24's two halves)
+   have used `npx npm@11.x` by hand because npm 10.9 both strips all 16 `libc`
+   blocks and cannot move `vite` at all; nothing tells the next person that
+   before they type `npm update`. A `CONTRIBUTING` line, an `engines` field or
+   a `.npmrc` — `D24` records the method and leaves the place to a human.
+   Beside it, `D18`: four nights have now ended with *« the floor held and the
+   package was vulnerable anyway »*, so a scheduled audit that opens an issue
+   rather than reddening a suite is the shape that would satisfy both of that
+   decision's grounds.
+6. **Phase 11, a Friday:** `B-25`'s remaining half — nine dead `landing`
+   members (33 leaves, 2,052 characters) that the orphan rule cannot see
+   because their names are ordinary words. It needs a reader of accessor
+   expressions, not a sharper substring match.
 7. **Phase 2:** waits on a human (model key + real alerts).

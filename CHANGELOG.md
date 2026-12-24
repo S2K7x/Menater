@@ -19,6 +19,16 @@ since 2026-08-18) and in `docs/archive/ROADMAP-detail.md`.
 - A5 — the console says when the pipeline is acting, with one button that
   restores watch-only mode. ([2026-12-14](docs/nightly-log/2026-12-14.md))
 
+### Security
+- B-24, B-28, B-29 — three published advisories closed in one lockfile refresh:
+  `vite` 8.3.5 → 8.3.7 on both halves (GHSA-p4f5-76q4-ffq7, critical), `parse5`
+  8.0.1 → 8.1.1 on the console (GHSA-wp8c-jm64-5g84, high) and `hono`
+  4.13.18 → 4.13.26 in VulnPipe's production tree (GHSA-fchq-xxfc-3c5m). Each moves
+  to its advisory's own patched boundary and no further; both manifests are
+  unchanged. `npm audit` goes from 1 critical + 1 high / 1 critical + 1 low to
+  **0 on both halves**, and `parse5` — which had no floor row at all — now has one.
+  ([2026-12-24-2](docs/nightly-log/2026-12-24-2.md))
+
 ### Fixed
 - B-23 — a request for a built asset that is not there now answers `404`
   instead of `200` and the index page: a half-deployed or partially-cached
