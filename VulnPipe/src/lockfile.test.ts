@@ -334,11 +334,23 @@ const ADVISORY_FLOORS = [
     // because the next five were published ABOVE the boundary somebody had
     // closed. A floor refuses a regression and cannot refuse a discovery.
     //
+    // FOURTH INSTANCE, and the floor held again: `< 4.13.26`,
+    // GHSA-fchq-xxfc-3c5m (the `aws-lambda` adapters put the `Host` header
+    // into the request URL without checking it, so a path-confusion attack
+    // works behind an Application Load Balancer), CVSS 3.7. The tree sat at
+    // 4.13.18 — above the 4.13.16 this row was last raised to, below the
+    // boundary nobody could have known about then.
+    //
     // Arrives through @modelcontextprotocol/sdk's HTTP transport. NOT
-    // reachable here, re-measured on 4.13.18 rather than inherited: 0 loads on
+    // reachable here, re-measured on 4.13.26 rather than inherited: 0 loads on
     // all five entry points this package imports, against 1 on
     // `server/streamableHttp.js` — the control — which it does not import.
-    floor: '4.13.16',
+    // AND THE ADAPTER THIS ADVISORY IS ABOUT IS A SUBPATH THE CONTROL DOES NOT
+    // REACH EITHER: `hono/aws-lambda` resolves to `dist/adapter/aws-lambda/`,
+    // 0 loads on all five entry points AND 0 on `server/streamableHttp.js`,
+    // against 10 on a second control that imports it by name. Nothing in this
+    // repository runs on Lambda, and nothing behind it is a load balancer.
+    floor: '4.13.26',
   },
   {
     half: 'VulnPipe',
@@ -416,23 +428,72 @@ const ADVISORY_FLOORS = [
     // SERVER; vite is a devDependency and the built output contains none of
     // it, so this never ships either.
     //
+    // AND THE REASON THIS FLOOR IS 8.3.7 AND NOT 8.3.3 IS A SEVENTH ADVISORY,
+    // published above the boundary the six were closed at:
+    // GHSA-p4f5-76q4-ffq7, **critical**, `>= 8.3.0 < 8.3.7` — a
+    // network-exposed development server permits remote code execution. The
+    // tree sat at 8.3.5, i.e. above the old floor and inside the new range,
+    // which is the limitation the `ip-address` row states: a floor refuses a
+    // regression and cannot refuse a discovery. FOURTH instance in this list.
+    //
+    // ITS PRECONDITION IS MET ON NO DOCUMENTED MENATER INSTALL, measured
+    // rather than assumed: the advisory needs the dev server reachable from
+    // the network, `dashboard/vite.config.ts` sets neither `server.host` nor
+    // `--host` (it sets `port` and an `/api` proxy and nothing else), no
+    // script in either half passes `--host`, and both Dockerfiles install with
+    // `--omit=dev` and serve a built bundle through `server/static.ts` with no
+    // Vite in it. Closed because a published critical is worth closing.
+    //
     // THE FLOOR IS DELIBERATELY CONSERVATIVE, AND THAT IS WORTH READING. The
-    // advisories carry TWO disjoint ranges, one per release line —
+    // six earlier advisories carry TWO disjoint ranges, one per release line —
     // `>= 8.2.0 <= 8.2.3` and `>= 8.3.0 <= 8.3.2` — so 8.2.4 is a BACKPORT
     // that is also fixed and would fail this row. A floor cannot express a
     // hole, and the safe direction is the one that never passes a vulnerable
     // version: both manifests ask for `^8.2.1` or resolve vite through vitest,
     // and npm takes the newest match, so landing on the 8.2 line takes a
     // deliberate pin — at which point this comment is what to read.
-    floor: '8.3.3',
+    floor: '8.3.7',
   },
   {
     half: 'dashboard',
     root: '../../dashboard/',
     path: 'node_modules/vite',
-    // The same six on the other half, where vite is also what `npm run build`
-    // runs. Read the row above before changing this floor.
-    floor: '8.3.3',
+    // The same seven on the other half, where vite is also what `npm run build`
+    // runs — and where it is a DIRECT devDependency at `^8.2.1`, so the
+    // refresh that closes GHSA-p4f5-76q4-ffq7 here needed no manifest change.
+    // Read the row above before changing this floor.
+    floor: '8.3.7',
+  },
+  {
+    half: 'dashboard',
+    root: '../../dashboard/',
+    path: 'node_modules/parse5',
+    // GHSA-wp8c-jm64-5g84, `>= 7.0.0 < 8.1.1`, high, CVSS 7.5: denial of
+    // service through incorrect low-surrogate pairing — the tokeniser pairs a
+    // lone low surrogate and loops on input it should have consumed.
+    //
+    // THIS ROW IS WHAT THE LIST WAS MISSING, not a version it let slide. Every
+    // other entry here was added when its package already had a floor to
+    // raise; `parse5` had NONE, so the high sat in the tree with this guard
+    // green over it — which is the limitation the header states in its
+    // strongest form: a floor cannot notice a package it was never pointed at.
+    // `npm audit` found it beside the vite critical of the same refresh, and
+    // only because that refresh ran at all.
+    //
+    // Arrives through `jsdom`, i.e. the vitest environment, and nowhere else:
+    // the console API has exactly one production dependency (`pg`, D3), and
+    // `dashboard/Dockerfile` installs the runtime image with `--omit=dev`.
+    // Measured rather than reasoned: after `npm ci --omit=dev` the whole of
+    // `node_modules/parse5`, `node_modules/jsdom` and `node_modules/entities`
+    // is absent, so the image this advisory would have to reach does not
+    // contain the parser.
+    //
+    // Moving it also moves `entities` 8.0.0 -> 9.0.0, a MAJOR of a transitive
+    // dependency, which is named here because a reviewer reading the lockfile
+    // diff will see it and it is not a separate decision: parse5 8.1.1
+    // declares `entities@^9.0.0` and nothing else in either half depends on
+    // `entities`.
+    floor: '8.1.1',
   },
 ] as const;
 
