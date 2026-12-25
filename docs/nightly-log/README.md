@@ -17,6 +17,7 @@ they were — they are memory about live code, and rewriting them would lose it.
 
 | Night | Theme | Subject |
 |---|---|---|
+| [2026-12-25-2](2026-12-25-2.md) | Friday · Performance and cost | B-25 — one section of a catalogue vouching for another, and the nine members no substring match could see |
 | [2026-12-25](2026-12-25.md) | Thursday · Bugs and debt | B-02 — the door has three answers, and neither screen could hear any of them |
 | [2026-12-24-2](2026-12-24-2.md) | Thursday · Bugs and debt | B-24/B-28/B-29 — the advisory the vite row knew about was three, and one of them had no floor to raise |
 | [2026-12-24](2026-12-24.md) | Thursday · Bugs and debt | B-23 — the route fallback had one exception, and `/assets/` had the same shape |
