@@ -58,6 +58,17 @@ since 2026-08-18) and in `docs/archive/ROADMAP-detail.md`.
   ([2026-12-17](docs/nightly-log/2026-12-17.md))
 
 ### Performance
+- B-32 — the dead-key sweep gains a THIRD rule, and the catalogue arc closes: a
+  slice handed to a component is judged through the prop's own type annotation
+  (`Dictionary['landing']['diagram']`), so the four leaves under a member that
+  IS read are gone — `landing.diagram.free` and the three `landing.zones[].body`,
+  4 leaves and 410 characters. Every path is judged twice, by the annotated
+  binding and by a census of every site in the corpus that names it, and one
+  unaccounted site withdraws the path. Eager chunk 442,725 → 442,281 bytes,
+  129.59 → 129.43 kB gzipped; the render-blocking stylesheet is byte-identical,
+  hash included, and twenty screens render the same 207,746 characters with 38
+  of 38 surviving `landing` values proved on screen.
+  ([2026-12-25-3](docs/nightly-log/2026-12-25-3.md))
 - B-25 — thirteen catalogue members nothing reaches are gone: nine of
   `landing` in the code-analysis vocabulary and four of `common` in the
   console's, which were vouched for by identically named keys of other sections
