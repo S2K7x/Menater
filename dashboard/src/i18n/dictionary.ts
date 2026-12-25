@@ -370,12 +370,11 @@ export interface Dictionary {
       masterNote: string;
       report: string;
       reportNote: string;
-      free: string;
       billed: string;
       dropped: string;
     };
     zonesLede: string;
-    zones: Array<{ range: string; title: string; body: string; tone: 'green' | 'orange' | 'red' }>;
+    zones: Array<{ range: string; title: string; tone: 'green' | 'orange' | 'red' }>;
     costLede: string;
     funnel: Array<{ label: string; note: string; share: number }>;
   };
@@ -860,7 +859,6 @@ const EN: Dictionary = {
       masterNote: 'settles the ambiguous cases against the real code',
       report: 'Your report',
       reportNote: 'plain language, technical detail folded',
-      free: 'settled without AI',
       billed: 'sent to a model',
       dropped: 'dropped as noise',
     },
@@ -870,19 +868,16 @@ const EN: Dictionary = {
       {
         range: '0.0 - 0.3',
         title: 'Clean',
-        body: 'The check is conclusive on its own. The pipeline stops here, nothing is sent anywhere, nothing is billed.',
         tone: 'green',
       },
       {
         range: '0.4 - 0.7',
         title: 'Grey zone',
-        body: 'Either context is missing, or the business logic is genuinely debatable. This is what the second opinion is for — and it is the only thing worth paying for.',
         tone: 'orange',
       },
       {
         range: '0.8 - 1.0',
         title: 'Near certain',
-        body: 'The hole is plain in the code. It is reported directly, and can optionally skip the second opinion entirely to save time and money.',
         tone: 'red',
       },
     ],

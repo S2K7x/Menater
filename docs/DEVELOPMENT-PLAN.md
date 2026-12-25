@@ -118,7 +118,7 @@ Runs every night (Wednesday and Tuesday are its dedicated themes).
 
 | Layer | Tooling | State |
 |---|---|---|
-| Unit / integration | vitest — console 2290 tests, VulnPipe 587 | ✅ |
+| Unit / integration | vitest — console 2296 tests, VulnPipe 587 | ✅ |
 | Contract against real Postgres | `MENATER_TEST_PG` in CI | ✅ |
 | Real-pipeline integration | `pipeline-to-case.test.ts`, `injection.test.ts` | ✅ |
 | QA + stress | `VulnPipe npm run qa`, the real-stack pass | ✅ (re-run before alpha) |
@@ -200,11 +200,13 @@ known vulnerabilities or broken versions justify a dependency change.
    package was vulnerable anyway »*, so a scheduled audit that opens an issue
    rather than reddening a suite is the shape that would satisfy both of that
    decision's grounds.
-6. **Phase 11, a Friday:** `B-32` — the four nested leaves that are dead by
-   collision UNDER a member that is read (`landing.diagram.free`,
-   `landing.zones[0..2].body`; 4 leaves, 410 characters, measured 2026-12-25).
-   `B-25` is closed: the accessor reader shipped and took the nine `landing`
-   members and four of `console.common` with it. `B-32` needs the value
-   followed into a component, which is a type-aware reader — **not** a deeper
-   walk of the same tree.
+6. **Phase 11, a Friday — and the catalogue arc is FINISHED, so start
+   elsewhere:** `B-32` is closed with `B-25`. The four catalogues now carry no
+   leaf key, no section member and no slice member that nothing reaches, and the
+   residue the screen capture reports is **zero** (38 of 38 surviving `landing`
+   values proved on screen, 2026-12-25). The remedy needed no type checker: the
+   indexed-access type on the prop is the link (`D27`). The next byte off the
+   first paint is not in this arc — the eager chunk is `react-dom` 39 % and
+   `src/i18n/console.ts` 12.6 %, and `B-18` is the decision about where the
+   third one is provided.
 7. **Phase 2:** waits on a human (model key + real alerts).

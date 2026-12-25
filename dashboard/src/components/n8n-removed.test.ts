@@ -474,6 +474,21 @@ interface SectionReads {
  * unit test. The name-keyed form is weaker in the safe direction only: a
  * collision adds a read or an `unaccounted` entry, never removes one.
  */
+/**
+ * The corpus, parsed ONCE.
+ *
+ * Two rules below read the same 140 files as syntax trees, and the parse is
+ * what they cost: measured on this machine, the second parse was **370 ms** of
+ * this file's import, with `tests` unchanged. `createSourceFile` is pure — it
+ * takes text and hands back a tree, with no program and no checker — so one
+ * array serves both, and a third reader costs nothing to add.
+ */
+const parsedSources: ReadonlyArray<{ file: string; sf: ts.SourceFile }> = sourceFiles.map((file) => ({
+  file,
+  sf: ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.ESNext, true,
+    file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS),
+}));
+
 const sectionReads = (() => {
   const reads = new Map<string, SectionReads>();
   const of = (name: string): SectionReads => {
@@ -482,9 +497,7 @@ const sectionReads = (() => {
     return s;
   };
 
-  for (const file of sourceFiles) {
-    const sf = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.ESNext, true,
-      file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  for (const { file, sf } of parsedSources) {
     const at = (n: ts.Node): string =>
       `${relative(process.cwd(), file)}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1}`;
 
@@ -625,6 +638,518 @@ describe('no catalogue section carries a member nothing reaches', () => {
 
   it('reaches every member of every section it judges', () => {
     const offenders = EVERY_CATALOGUE.flatMap(([prefix, catalogue]) => unreached(catalogue, prefix));
+    expect(offenders).toEqual([]);
+  });
+});
+
+/**
+ * ============================================================================
+ * AND THE MEMBER UNDER A MEMBER THAT IS READ: A SLICE THAT TRAVELS INTO A
+ * COMPONENT, AND THE TYPE ANNOTATION THAT SAYS WHICH SLICE IT IS
+ *
+ * The rule above judges a section's DIRECT members, and withdraws the moment a
+ * value travels somewhere it cannot follow. `analysis.landing` is exactly that
+ * case one level down: `DocsPanel` writes `<ArchitectureDiagram labels={
+ * l.diagram} />` and `<ConfidenceZones zones={l.zones} />`, so `diagram` and
+ * `zones` are READ — the section is clean — while the members UNDER them are
+ * judged by nothing at all. `diagram.free` and `zones[].body` are prose from
+ * the landing page that went away with the merge, and they survive both rules:
+ * the substring rule because `free` and `body` are ordinary words, the section
+ * rule because it stops at the member that travels.
+ *
+ * ============================================================================
+ * THE LINK A TYPE CHECKER WOULD COMPUTE IS ALREADY SPELT IN THE SOURCE
+ *
+ * `D26` refuses a `ts.Program` and a type checker: it would answer *is this
+ * expression the catalogue's `landing`* exactly, and it costs a full type-check
+ * of the project inside a unit test. That refusal is what made this hole look
+ * like it needed one — 2026-12-25 recorded it as needing *« a TYPE-AWARE
+ * reader »*.
+ *
+ * It does not. A component that receives a slice of a catalogue ANNOTATES the
+ * prop with the catalogue's own indexed-access type:
+ *
+ *     type DiagramLabels = Dictionary['landing']['diagram'];
+ *     function ArchitectureDiagram({ labels }: { labels: DiagramLabels }) { … }
+ *     function ConfidenceZones({ zones }: { zones: Dictionary['landing']['zones'] }) { … }
+ *
+ * The path is written out, in the file that does the reading, in a node
+ * `createSourceFile` already hands over. So the reader stays SYNTACTIC and
+ * name-keyed, exactly as `D26` requires, and gains one fact it did not have:
+ * which catalogue path a parameter holds.
+ *
+ * ============================================================================
+ * WHY THE BINDING ALONE WOULD NOT BE SAFE, AND WHAT THE CENSUS IS FOR
+ *
+ * Reading the members off `labels` and `zones` answers *what does this
+ * component render*. It does NOT answer *what does anything else render*, and
+ * something else does: `vulnpipe/components/SettingsPage.tsx` writes
+ * `t.landing.zones[0]!.title`, three times, nowhere near the annotation. A
+ * reader that judged a path from its typed binding alone would have called
+ * `title` dead and deleted a label off the Settings screen.
+ *
+ * So every path is judged twice over. The BINDING says which members the
+ * annotated parameter reaches; the CENSUS requires that every site in the whole
+ * corpus naming that path's last segment is one of exactly three shapes:
+ *
+ *   · the annotation itself (a type alias, a parameter, a property signature);
+ *   · a JSX attribute whose component declares THAT prop with THAT path —
+ *     resolved by component name and attribute name, so a prop that merely
+ *     shares a name does not account for the travel;
+ *   · a numeric element access into an array path, whose member access is then
+ *     a read of the element.
+ *
+ * Anything else is `unaccounted`, and one entry withdraws the path — the same
+ * structural safety as the section rule, one level down. The census is
+ * name-keyed like everything else here: an unrelated `node.zones` in the engine
+ * would have to be classified or the path withdraws, which is the safe
+ * direction in both cases.
+ *
+ * ============================================================================
+ * MEASURED, BEFORE A LINE WAS DELETED
+ *
+ * The four catalogue interfaces are reached by an indexed-access type in
+ * exactly five places: three in `Diagrams.tsx`, which are the three paths this
+ * rule judges, and twice as `keyof ConsoleDictionary['glossary']` in
+ * `Guidance.tsx` — a read of the KEYS, which withdraws `glossary` and is
+ * asserted below so the withdrawal is known to cover something real.
+ * `landing.funnel` is judged through its element and reaches all three of its
+ * members, which is the control: this rule reports two of the three paths it
+ * sees and not the third.
+ *
+ * ============================================================================
+ * ONE BRANCH IS MASKED TODAY, AND ONE IS A PAIR — written down so the next
+ * night does not read either as dead code
+ *
+ * Matching a prop to ITS COMPONENT rather than to any prop of that name is
+ * masked: no two components in this corpus declare a prop of the same name with
+ * different paths, so matching by name alone answers identically. It stays
+ * because it is the branch that would otherwise account for travel into the
+ * WRONG component — the one direction that could report a live member — and
+ * matching the component costs one map key.
+ *
+ * Travelling the withdrawal DOWN to a path's element is green on its own and
+ * red in a pair: nothing is unaccounted on an ancestor today, so deleting the
+ * ancestor loop changes no answer, while deleting the numeric-index hop with
+ * the loop in place withdraws `landing.zones[]` and goes red. That pairing is
+ * the whole reason the loop exists — the mutation pass is what found it. The
+ * first draft of this rule had no loop, and dropping the numeric-index hop left
+ * the suite GREEN while `title` became reachable by nothing: an unaccounted
+ * site on the ARRAY sat in a record only the array's own judgement consulted,
+ * and the array is never judged, because its element is.
+ * ============================================================================
+ */
+
+/** A catalogue path: the interface it starts at, then the keys. */
+interface CataloguePath { root: string; keys: string[] }
+
+const pathKey = (p: CataloguePath): string => `${p.root}:${p.keys.join('.')}`;
+
+/** The four catalogue interfaces, each under the name its paths are reported with. */
+const CATALOGUE_BY_INTERFACE: Record<string, [string, unknown]> = {
+  Dictionary: ['analysis.', dictionary('en')],
+  ConsoleDictionary: ['', consoleDictionary('en')],
+  GuideDictionary: ['guide.', guideCatalogue('en')],
+  ServerMessages: ['server.', messages('en')],
+};
+
+/** Array methods that hand each element to a function. */
+const ITERATORS = new Set(['map', 'forEach', 'filter', 'flatMap', 'some', 'every', 'find']);
+
+/** The element of an array path, written as a segment so a report reads `zones[].body`. */
+const ELEMENT = '[]';
+
+/** The value a path names, or `undefined` if the path does not exist. */
+function valueAtPath(p: CataloguePath): unknown {
+  let value = CATALOGUE_BY_INTERFACE[p.root]?.[1];
+  for (const key of p.keys) {
+    if (key === ELEMENT) {
+      if (!Array.isArray(value)) return undefined;
+      value = value[0];
+      continue;
+    }
+    if (!value || typeof value !== 'object') return undefined;
+    value = (value as Record<string, unknown>)[key];
+  }
+  return value;
+}
+
+/**
+ * `Dictionary['landing']['diagram']` → that path; anything else → null.
+ *
+ * Recursive on the object type, so the chain is read however deep it goes, and
+ * null the moment a link is not a string literal: a computed index names no
+ * path this rule can judge.
+ */
+function pathOfTypeNode(node: ts.TypeNode): CataloguePath | null {
+  if (ts.isTypeReferenceNode(node) && ts.isIdentifier(node.typeName)) {
+    return node.typeName.text in CATALOGUE_BY_INTERFACE
+      ? { root: node.typeName.text, keys: [] } : null;
+  }
+  if (ts.isIndexedAccessTypeNode(node)) {
+    const base = pathOfTypeNode(node.objectType);
+    if (!base) return null;
+    if (ts.isLiteralTypeNode(node.indexType) && ts.isStringLiteral(node.indexType.literal)) {
+      return { root: base.root, keys: [...base.keys, node.indexType.literal.text] };
+    }
+    return null;
+  }
+  return null;
+}
+
+interface PathReads {
+  /** Members reached by a literal access, from anywhere. */
+  read: Set<string>;
+  /** Reads this reader does not model. One entry withdraws the path. */
+  unaccounted: string[];
+}
+
+/**
+ * What every annotated catalogue path is reached by, across the whole corpus.
+ *
+ * TWO PASSES over the same parsed files. The first finds the annotations —
+ * every `Catalogue['a']['b']` and every alias of one — because a census cannot
+ * start before it knows which member names to be strict about. The second does
+ * the census and the reads together.
+ */
+const typedPaths = (() => {
+  const reads = new Map<string, PathReads>();
+  const of = (p: CataloguePath): PathReads => {
+    let r = reads.get(pathKey(p));
+    if (!r) { r = { read: new Set<string>(), unaccounted: [] }; reads.set(pathKey(p), r); }
+    return r;
+  };
+
+  /** Every path an annotation names, and every path a component prop declares. */
+  const declared: CataloguePath[] = [];
+  /** `ArchitectureDiagram` + `labels` → the path that prop is declared with. */
+  const componentProp = new Map<string, CataloguePath>();
+  /** Per file, the aliases a `type X = Catalogue['a']` introduces. */
+  const aliasesIn = new Map<string, Map<string, CataloguePath>>();
+
+  for (const { file, sf } of parsedSources) {
+    const aliases = new Map<string, CataloguePath>();
+    aliasesIn.set(file, aliases);
+    const findAliases = (n: ts.Node): void => {
+      if (ts.isTypeAliasDeclaration(n)) {
+        const p = pathOfTypeNode(n.type);
+        if (p && p.keys.length > 0) aliases.set(n.name.text, p);
+      }
+      ts.forEachChild(n, findAliases);
+    };
+    findAliases(sf);
+  }
+
+  /** A type node resolved through this file's aliases. */
+  const resolveType = (file: string, t: ts.TypeNode | undefined): CataloguePath | null => {
+    if (!t) return null;
+    const direct = pathOfTypeNode(t);
+    if (direct) return direct;
+    if (ts.isTypeReferenceNode(t) && ts.isIdentifier(t.typeName)) {
+      return aliasesIn.get(file)?.get(t.typeName.text) ?? null;
+    }
+    return null;
+  };
+
+  /** The function a component name resolves to, so a prop is matched to ITS component. */
+  const componentNameOf = (n: ts.Node): string | null => {
+    for (let p: ts.Node | undefined = n; p; p = p.parent) {
+      if (ts.isFunctionDeclaration(p) && p.name) return p.name.text;
+      if (ts.isVariableDeclaration(p) && ts.isIdentifier(p.name)) return p.name.text;
+    }
+    return null;
+  };
+
+  for (const { file, sf } of parsedSources) {
+    const findDeclared = (n: ts.Node): void => {
+      if ((ts.isPropertySignature(n) || ts.isParameter(n) || ts.isPropertyDeclaration(n))
+        && ts.isIdentifier(n.name)) {
+        const p = resolveType(file, n.type);
+        if (p && p.keys.length > 0) {
+          declared.push(p);
+          const component = componentNameOf(n);
+          if (component) componentProp.set(`${component}.${n.name.text}`, p);
+        }
+      }
+      // `keyof Catalogue['glossary']` reads the KEYS, which this reader cannot
+      // turn into a member list: the path withdraws.
+      if (ts.isTypeOperatorNode(n) && n.operator === ts.SyntaxKind.KeyOfKeyword) {
+        const p = pathOfTypeNode(n.type);
+        if (p && p.keys.length > 0) {
+          declared.push(p);
+          of(p).unaccounted.push(`${relative(process.cwd(), file)} keyof`);
+        }
+      }
+      ts.forEachChild(n, findDeclared);
+    };
+    findDeclared(sf);
+  }
+
+  /** The member names the census has to be strict about. */
+  const censusNames = new Set(declared.map((p) => p.keys[p.keys.length - 1] as string));
+  /** Every judged path that ends in a given member name. */
+  const pathsEndingIn = (name: string): CataloguePath[] =>
+    declared.filter((p) => p.keys[p.keys.length - 1] === name);
+
+  for (const { file, sf } of parsedSources) {
+    const where = (n: ts.Node): string =>
+      `${relative(process.cwd(), file)}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1}`;
+
+    /** The name a node reaches by a literal, or null if it is computed. */
+    const named = (n: ts.Node): string | null => {
+      if (ts.isPropertyAccessExpression(n)) return n.name.text;
+      if (ts.isElementAccessExpression(n) && n.argumentExpression
+        && ts.isStringLiteral(n.argumentExpression)) return n.argumentExpression.text;
+      if (ts.isIndexedAccessTypeNode(n) && ts.isLiteralTypeNode(n.indexType)
+        && ts.isStringLiteral(n.indexType.literal)) return n.indexType.literal.text;
+      return null;
+    };
+
+    /** Step past the wrappers that change nothing: `{…}`, `(…)`, `!`, `as T`. */
+    const through = (n: ts.Node): ts.Node => {
+      let node = n;
+      while (node.parent && (ts.isJsxExpression(node.parent) || ts.isParenthesizedExpression(node.parent)
+        || ts.isNonNullExpression(node.parent) || ts.isAsExpression(node.parent))) node = node.parent;
+      return node;
+    };
+
+    // ---- the census: every site naming a judged path's last segment ---------
+    const census = (n: ts.Node): void => {
+      const name = named(n);
+      if (name !== null && censusNames.has(name)) {
+        for (const path of pathsEndingIn(name)) {
+          const s = of(path);
+          // The annotation itself is a declaration, not a read: it is what
+          // tells this rule the path exists, so there is nothing to account for.
+          if (ts.isIndexedAccessTypeNode(n)) continue;
+          const outer = through(n);
+          const parent = outer.parent;
+          if (parent && ts.isJsxAttribute(parent)) {
+            const tag = parent.parent?.parent;
+            const component = tag && (ts.isJsxSelfClosingElement(tag) || ts.isJsxOpeningElement(tag))
+              ? tag.tagName.getText(sf) : null;
+            const declaredFor = component
+              ? componentProp.get(`${component}.${parent.name.getText(sf)}`) : undefined;
+            if (declaredFor && pathKey(declaredFor) === pathKey(path)) continue;
+            s.unaccounted.push(`${where(n)} prop ${parent.name.getText(sf)} of ${component ?? '?'}`);
+            continue;
+          }
+          if (parent && ts.isElementAccessExpression(parent) && parent.expression === outer) {
+            // `t.landing.zones[0]!.title` — a position in an array path, then a
+            // member of the element. A non-numeric index is a computed read.
+            const index = parent.argumentExpression;
+            if (!index || !ts.isNumericLiteral(index) || !Array.isArray(valueAtPath(path))) {
+              s.unaccounted.push(`${where(n)} indexed by a computed value`);
+              continue;
+            }
+            const after = through(parent).parent;
+            const member = after ? named(after) : null;
+            if (after && member !== null
+              && ((ts.isPropertyAccessExpression(after) && after.expression === through(parent))
+                || (ts.isElementAccessExpression(after) && after.expression === through(parent)))) {
+              of({ root: path.root, keys: [...path.keys, ELEMENT] }).read.add(member);
+              continue;
+            }
+            s.unaccounted.push(`${where(n)} element ${index.text} travels whole`);
+            continue;
+          }
+          s.unaccounted.push(`${where(n)} ${parent ? ts.SyntaxKind[parent.kind] : 'no parent'}`);
+        }
+      }
+      ts.forEachChild(n, census);
+    };
+    census(sf);
+
+    // ---- the reads: what the annotated parameters reach ---------------------
+    const bound = new Map<string, CataloguePath>();
+    const findBindings = (n: ts.Node): void => {
+      if ((ts.isPropertySignature(n) || ts.isParameter(n) || ts.isPropertyDeclaration(n))
+        && ts.isIdentifier(n.name)) {
+        const p = resolveType(file, n.type);
+        if (p && p.keys.length > 0) bound.set(n.name.text, p);
+      }
+      ts.forEachChild(n, findBindings);
+    };
+    findBindings(sf);
+    if (bound.size === 0) continue;
+
+    // TWO ROUNDS, because the first discovers the callback parameter an
+    // iteration binds to the ELEMENT, and the second reads the members off it.
+    for (let round = 0; round < 2; round += 1) {
+      const discovered: Array<[string, CataloguePath]> = [];
+      const local = new Map<string, PathReads>();
+      const localOf = (p: CataloguePath): PathReads => {
+        let r = local.get(pathKey(p));
+        if (!r) { r = { read: new Set<string>(), unaccounted: [] }; local.set(pathKey(p), r); }
+        return r;
+      };
+      const useOf = (n: ts.Node): void => {
+        if (ts.isIdentifier(n) && bound.has(n.text)) {
+          const path = bound.get(n.text) as CataloguePath;
+          const s = localOf(path);
+          const parent = n.parent;
+          const declaresIt = parent && (
+            ((ts.isPropertySignature(parent) || ts.isParameter(parent)
+              || ts.isPropertyDeclaration(parent)) && parent.name === n)
+            || (ts.isBindingElement(parent) && (parent.name === n || parent.propertyName === n))
+            || ts.isTypeReferenceNode(parent) || ts.isImportSpecifier(parent)
+            || ts.isExportSpecifier(parent));
+          if (declaresIt) { /* the binding itself */ }
+          else if (!parent) s.unaccounted.push(`${where(n)} outside any expression`);
+          else if (ts.isPropertyAccessExpression(parent) && parent.expression === n) {
+            const member = parent.name.text;
+            const value = valueAtPath(path);
+            const call = parent.parent;
+            if (Array.isArray(value)) {
+              const fn = call && ts.isCallExpression(call) && call.expression === parent
+                ? call.arguments[0] : undefined;
+              if (fn && ITERATORS.has(member) && ts.isFunctionLike(fn)
+                && (fn as ts.SignatureDeclaration).parameters[0]) {
+                const first = (fn as ts.SignatureDeclaration).parameters[0] as ts.ParameterDeclaration;
+                if (ts.isIdentifier(first.name)) {
+                  discovered.push([first.name.text, { root: path.root, keys: [...path.keys, ELEMENT] }]);
+                } else {
+                  s.unaccounted.push(`${where(first)} callback parameter is ${ts.SyntaxKind[first.name.kind]}`);
+                }
+              } else if (member === 'length') {
+                // `steps.length - 1` in `CostFunnel`. The only member of an
+                // array that reveals nothing about an element, so it is
+                // accounted for and contributes no read. Every other one —
+                // `at`, `slice`, `join` — could hand an element onward, and
+                // withdraws the path.
+              } else {
+                s.unaccounted.push(`${where(n)} array reached by .${member}`);
+              }
+            } else {
+              s.read.add(member);
+            }
+          } else if (ts.isElementAccessExpression(parent) && parent.expression === n) {
+            const index = parent.argumentExpression;
+            if (index && ts.isStringLiteral(index)) s.read.add(index.text);
+            else s.unaccounted.push(`${where(n)} indexed by a computed value`);
+          } else {
+            s.unaccounted.push(`${where(n)} ${ts.SyntaxKind[parent.kind]}`);
+          }
+        }
+        ts.forEachChild(n, useOf);
+      };
+      useOf(sf);
+      for (const [name, p] of discovered) bound.set(name, p);
+      if (round === 1) {
+        for (const [key, r] of local) {
+          const target = reads.get(key) ?? { read: new Set<string>(), unaccounted: [] };
+          for (const m of r.read) target.read.add(m);
+          target.unaccounted.push(...r.unaccounted);
+          reads.set(key, target);
+        }
+      }
+    }
+  }
+
+  return { reads, declared, componentProp };
+})();
+
+/** Every path the annotations name, plus the element of each array among them. */
+const annotatedPaths = (): CataloguePath[] => {
+  const out = new Map<string, CataloguePath>();
+  for (const p of typedPaths.declared) {
+    out.set(pathKey(p), p);
+    if (Array.isArray(valueAtPath(p))) {
+      const element = { root: p.root, keys: [...p.keys, ELEMENT] };
+      out.set(pathKey(element), element);
+    }
+  }
+  return [...out.values()];
+};
+
+/**
+ * A path whose every read this reader accounts for, and whose value is an object.
+ *
+ * WITHDRAWAL TRAVELS DOWN, and the mutation pass is what found that it has to.
+ * `landing.zones` is an array, so it is not judged itself — its ELEMENT is —
+ * and an unaccounted site on the array would otherwise sit in a record nothing
+ * consults. It is exactly the site that may reach any member of the element:
+ * `t.landing.zones[0]!.title` names no element, it names the array. So a path
+ * is judged only if every path it hangs under is accounted for as well.
+ */
+const judgedPaths = (): CataloguePath[] =>
+  annotatedPaths().filter((p) => {
+    const value = valueAtPath(p);
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+    for (let depth = p.keys.length - 1; depth > 0; depth -= 1) {
+      const ancestor = { root: p.root, keys: p.keys.slice(0, depth) };
+      if ((typedPaths.reads.get(pathKey(ancestor))?.unaccounted.length ?? 0) > 0) return false;
+    }
+    return (typedPaths.reads.get(pathKey(p))?.unaccounted.length ?? 1) === 0;
+  });
+
+/** How a judged path is reported: `analysis.landing.zones[].body`. */
+const report = (p: CataloguePath, member: string): string =>
+  `${CATALOGUE_BY_INTERFACE[p.root]?.[0] ?? ''}${
+    p.keys.map((k) => (k === ELEMENT ? '[]' : `.${k}`)).join('').replace(/^\./, '')}.${member}`;
+
+/** Members a judged path declares and nothing reaches. */
+const unreachedUnder = (p: CataloguePath): string[] => {
+  const value = valueAtPath(p) as Record<string, unknown>;
+  const read = typedPaths.reads.get(pathKey(p))?.read ?? new Set<string>();
+  return Object.keys(value).filter((m) => !read.has(m)).map((m) => report(p, m));
+};
+
+describe('no catalogue slice handed to a component carries a member nothing reaches', () => {
+  it('found the annotations, and judges a real share of what they name', () => {
+    // A sweep that finds nothing must not pass for the wrong reason. Three ways
+    // this one could: no annotation found, every path withdrawn, or a path
+    // whose value came back empty.
+    expect(typedPaths.declared.length).toBeGreaterThanOrEqual(5);
+    const judged = judgedPaths();
+    expect(judged.length).toBeGreaterThanOrEqual(3);
+    expect(judged.flatMap((p) => Object.keys(valueAtPath(p) as object)).length)
+      .toBeGreaterThanOrEqual(20);
+  });
+
+  it('names the three paths a component is handed, and the element of the two arrays', () => {
+    // By name, so an instrument that stops seeing one of the three hops goes
+    // red here instead of quietly withdrawing — a withdrawal reports nothing,
+    // and nothing is what a blinded reader also reports.
+    expect(judgedPaths().map((p) => pathKey(p)).sort()).toEqual([
+      'Dictionary:landing.diagram',
+      'Dictionary:landing.funnel.[]',
+      'Dictionary:landing.zones.[]',
+    ]);
+  });
+
+  it('matches a prop to ITS component, not to any prop of that name', () => {
+    // The hop that accounts for `<ArchitectureDiagram labels={l.diagram} />`.
+    // Resolved by component AND attribute: a prop that merely shares a name
+    // must not vouch for the travel.
+    expect(typedPaths.componentProp.get('ArchitectureDiagram.labels'))
+      .toEqual({ root: 'Dictionary', keys: ['landing', 'diagram'] });
+    expect(typedPaths.componentProp.get('ConfidenceZones.zones'))
+      .toEqual({ root: 'Dictionary', keys: ['landing', 'zones'] });
+  });
+
+  it('counts a member read through a numeric index, far from the annotation', () => {
+    // `vulnpipe/components/SettingsPage.tsx` writes `t.landing.zones[0]!.title`
+    // three times. Without this hop the reader would call `title` dead and
+    // delete a label off the Settings screen.
+    const element = typedPaths.reads.get('Dictionary:landing.zones.[]');
+    expect(element?.read.has('title')).toBe(true);
+  });
+
+  it('withdraws a path whose keys are read rather than its members', () => {
+    // `keyof ConsoleDictionary['glossary']` in `Guidance.tsx`. Asserted so the
+    // withdrawal is known to cover something real: one that covered nothing
+    // would be a hole, exactly like an exemption that covers nothing.
+    // Asserted by its REASON and not by a count: the census withdraws that path
+    // anyway, for sites elsewhere that name `glossary`, so a claim on the
+    // count alone would be green with the `keyof` branch deleted.
+    expect(typedPaths.reads.get('ConsoleDictionary:glossary')?.unaccounted
+      .filter((u) => u.endsWith('keyof')).length ?? 0).toBeGreaterThan(0);
+    expect(judgedPaths().map((p) => pathKey(p))).not.toContain('ConsoleDictionary:glossary');
+  });
+
+  it('reaches every member of every path it judges', () => {
+    const offenders = judgedPaths().flatMap((p) => unreachedUnder(p));
     expect(offenders).toEqual([]);
   });
 });
