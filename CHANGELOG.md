@@ -58,6 +58,17 @@ since 2026-08-18) and in `docs/archive/ROADMAP-detail.md`.
   ([2026-12-17](docs/nightly-log/2026-12-17.md))
 
 ### Performance
+- B-33 — the execution window's sort reads its two keys once per run instead of
+  once per comparison. `buildCases` parsed both operands of every comparison and
+  then recomputed each run's duration three times, so what a rebuild cost was a
+  property of how disordered the window was rather than of how big it is:
+  `Date.parse` per rebuild goes **2,192 → 408** at the default 120-run window and
+  **9,416 → 1,700** at the documented 500-run ceiling, and `buildCases` **0.423 →
+  0.202 ms** and **1.751 → 0.981 ms** (median of fourteen interleaved pairs in both
+  directions, the new code winning 14/14 at each of four input shapes). The built
+  window's JSON is byte-identical before and after, on the single thread that also
+  answers the ingestion webhook.
+  ([2026-12-25-4](docs/nightly-log/2026-12-25-4.md))
 - B-32 — the dead-key sweep gains a THIRD rule, and the catalogue arc closes: a
   slice handed to a component is judged through the prop's own type annotation
   (`Dictionary['landing']['diagram']`), so the four leaves under a member that
