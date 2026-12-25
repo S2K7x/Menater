@@ -430,6 +430,26 @@ describe('no catalogue carries a message nothing asks for', () => {
  * on those 15 that is a claim; the 35 keep exactly the cover the substring rule
  * above already gives them, which is why this rule is ADDED to that one and
  * does not replace it.
+ *
+ * FOUR OF ITS BRANCHES ARE MASKED TODAY, AND THE MUTATION PASS IS WHAT SAYS SO
+ * — written down so the next night does not read them as dead code and delete
+ * them. Breaking any one of these leaves the suite GREEN: the indexed-access
+ * TYPE form (`Dictionary['landing']['diagram']` in `Diagrams.tsx` IS read that
+ * way, but the same three members are also read off the alias, so the path is
+ * doubly covered); the string-literal element access (`t['landing']`, which
+ * nothing writes today); the destructure branch (five object destructures of a
+ * property access exist in this corpus, and none of them lands on a section
+ * this rule judges); and the withdrawal when an alias travels whole. The first
+ * two guard against reporting a LIVE member, which is the failure 2026-09-13
+ * named as fatal to a rule like this; the last two guard against judging a
+ * section whose reads are elsewhere. Each is cheap and each fails SAFE, so all
+ * four stay — and `tsc --noEmit` is the backstop under them: the interface and
+ * the object are edited together, so a member deleted while something still
+ * names it cannot reach a commit.
+ *
+ * A section NOTHING names at all is not judged here (`?? 1` below withdraws
+ * it); it is the substring rule above that reports it, because the section's
+ * own name is a path segment of every leaf under it.
  * ============================================================================
  */
 
