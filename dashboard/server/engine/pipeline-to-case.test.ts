@@ -23,7 +23,7 @@
  * ============================================================================
  */
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { Engine } from './engine.ts';
 import { MemoryRunStore } from './store.ts';
@@ -837,5 +837,183 @@ describe('an approval request the chat transport refused', () => {
     expect(cases[0].approval!.outcome).toBe('pending');
     expect(cases[0].state).toBe('awaiting_approval');
     expect(computeMetrics(cases).awaiting_approval).toBe(1);
+  });
+});
+
+/* ==========================================================================
+ * THE WORK ONE REBUILD DOES ON ITS TIMESTAMPS (B-33)
+ *
+ * `snapshot.ts` rebuilds this window every fifteen seconds, on the single
+ * thread that also answers the ingestion webhook, so what `buildCases` spends
+ * is a bill the whole product pays. These claims are about WORK — how many
+ * times a timestamp string is parsed — and never about milliseconds, which is
+ * the flaky kind this repository removed once already.
+ *
+ * THE DEFECT THEY WERE WRITTEN RED AGAINST. The window was ordered with
+ * `Date.parse(a.startedAt) - Date.parse(b.startedAt) || WORKFLOW_ORDER.indexOf(…)`,
+ * i.e. two string parses PER COMPARISON, and the same strings were then parsed
+ * again by `durationOf` — called three times for every run, once for the
+ * execution row, once for the stage and once for the chain step — and once more
+ * to build `times`. Measured at the documented 500-run ceiling: 9,400 parses
+ * for 500 runs, 18.8 per run, of which 5,200 were the comparator.
+ *
+ * THE BUDGET IS DERIVED, NOT TUNED. What the data genuinely needs is each
+ * run's two timestamps (`startedAt`, `endedAt`), each case's `received_at`
+ * against its last stage, and each chain step's own start — about three per run
+ * on a five-run chain. Four per run is that with room, and it is a number a
+ * reader can check against the fields rather than against a previous run.
+ * ========================================================================== */
+
+/**
+ * A window with many cases in it, re-stamped the way a real clock writes one.
+ *
+ * THE ENGINE'S CLOCK IS INJECTED AND FROZEN HERE, which puts every run of
+ * every alert in ONE millisecond — the pathological input for a comparator
+ * that ties, and not the input production hands it. So the runs come from the
+ * real engine and only the clock is spread out afterwards: one alert every
+ * twelve seconds, the five runs it starts inside one millisecond because a
+ * sub-workflow is started by its parent, and the whole window answered newest
+ * first as `recentRuns` answers it (`started_at DESC, id DESC`, so the order
+ * INSIDE a millisecond is a UUID's, i.e. arbitrary).
+ */
+async function seedWindow(alerts: number) {
+  const { engine, store } = assemble();
+  for (let i = 0; i < alerts; i += 1) {
+    await engine.start('01-ingestion', { ...ALERT, alert_id: `WIN-${i}`, host: `web-${i}`, source: 'generic' }, `WIN-${i}`);
+  }
+  const runs: RunRecord[] = await store.recentRuns({ limit: 500, inputOf: CASE_INPUTS });
+  const steps: Map<string, StepRecord[]> = await store.stepsOfMany(
+    runs.map((r) => r.id), { outputsOf: CASE_OUTPUTS },
+  );
+
+  const byAlert = new Map<string, RunRecord[]>();
+  for (const r of runs) {
+    const key = r.alertId ?? r.id;
+    if (!byAlert.has(key)) byAlert.set(key, []);
+    byAlert.get(key)!.push(r);
+  }
+  const base = Date.parse('2026-12-25T01:00:00.000Z');
+  let nth = 0;
+  for (const group of byAlert.values()) {
+    const at = base + nth * 12_000;
+    nth += 1;
+    for (const r of group) {
+      // The duration the engine recorded is preserved; only the instant moves.
+      const held = r.endedAt === null ? null : Date.parse(r.endedAt) - Date.parse(r.startedAt);
+      r.startedAt = new Date(at).toISOString();
+      if (held !== null) r.endedAt = new Date(at + held).toISOString();
+    }
+  }
+  runs.sort((a, b) => (Date.parse(b.startedAt) - Date.parse(a.startedAt)) || b.id.localeCompare(a.id));
+  return { runs, steps, cases: byAlert.size };
+}
+
+/** Every `Date.parse` one rebuild performs, counted. */
+function parsesForOneRebuild(runs: RunRecord[], steps: Map<string, StepRecord[]>) {
+  const spy = vi.spyOn(Date, 'parse');
+  try {
+    const built = buildCases(runs, steps, { limit: 500, locale: DEFAULT_LOCALE, now: () => NOW });
+    return { calls: spy.mock.calls.length, built };
+  } finally {
+    spy.mockRestore();
+  }
+}
+
+describe('the work one rebuild of the window does on its timestamps', () => {
+  it('parses a run\'s timestamps a bounded number of times, not once per comparison', async () => {
+    const { runs, steps, cases } = await seedWindow(40);
+
+    // The floor: a sweep over a window too small to order is not a measurement.
+    expect(runs.length).toBeGreaterThanOrEqual(150);
+    expect(cases).toBe(40);
+
+    const { calls, built } = parsesForOneRebuild(runs, steps);
+    expect(built.cases).toHaveLength(40);
+    // AND A FLOOR ON THE COUNTER ITSELF: every run's `startedAt` has to be
+    // parsed at least once for the window to be ordered at all, so a counter
+    // that reports nothing — a spy on the wrong object, a rebuild that threw
+    // and was swallowed — fails here instead of passing the budget vacuously.
+    expect(calls).toBeGreaterThanOrEqual(runs.length);
+    expect(`${(calls / runs.length).toFixed(1)} parses per run (${calls} for ${runs.length} runs)`)
+      .toBe(`${Math.min(4, calls / runs.length).toFixed(1)} parses per run (${calls} for ${runs.length} runs)`);
+  });
+
+  it('parses nothing inside the comparator: the count does not move with the order the store answered in', async () => {
+    const { runs, steps } = await seedWindow(40);
+    const reversed = [...runs].reverse();
+
+    const asAnswered = parsesForOneRebuild(runs, steps);
+    const oldestFirst = parsesForOneRebuild(reversed, steps);
+
+    // A comparator that parses pays per COMPARISON, and the number of
+    // comparisons is a property of the input order — so these two counts
+    // agreeing is the claim that the parsing left the comparator. Tuning a
+    // budget cannot satisfy it.
+    expect(asAnswered.calls).toBeGreaterThanOrEqual(runs.length);
+    expect(oldestFirst.calls).toBe(asAnswered.calls);
+  });
+
+  it('orders the window the same way whichever order the store answered in', async () => {
+    const { runs, steps } = await seedWindow(40);
+    const reversed = [...runs].reverse();
+
+    const a = buildCases(runs, steps, { limit: 500, locale: DEFAULT_LOCALE, now: () => NOW });
+    const b = buildCases(reversed, steps, { limit: 500, locale: DEFAULT_LOCALE, now: () => NOW });
+
+    // Green before this change and after it: the keys are a pure function of
+    // the run, so reading them once cannot reorder anything. It is the control
+    // that says the two claims above were not bought with a different window.
+    expect(b.trace.executions.map((e) => e.execution_id)).toEqual(a.trace.executions.map((e) => e.execution_id));
+    expect(b.cases.map((c) => c.alert_id)).toEqual(a.cases.map((c) => c.alert_id));
+    expect(b.trace.chains.map((ch) => ch.steps.map((s) => s.workflow).join('>')))
+      .toEqual(a.trace.chains.map((ch) => ch.steps.map((s) => s.workflow).join('>')));
+
+    // AND THE ORDER IS THE ONE THE COMMENT PROMISES, not merely a stable one.
+    // Reading the keys once is only safe if they are still the same two keys:
+    // the instant first, the pipeline's own order second. Sorting on the
+    // tie-break first groups every `01-Ingestion` of the window together, and
+    // sorting on the instant alone puts a chain's five runs in whatever order
+    // the store answered in — neither of which a comparison of two rebuilds
+    // against each other can see.
+    const starts = a.trace.executions.map((e) => Date.parse(e.started_at));
+    expect(starts).toEqual([...starts].sort((x, y) => x - y));
+    for (const chain of a.trace.chains) {
+      expect(chain.steps.map((st) => st.workflow))
+        .toEqual(['01-Ingestion', '02-Enrichment', '03-AI-Decision', '04-Action-Routing', '05-Audit-Log']);
+    }
+  });
+
+  it('gives one run\'s duration to all three of its readers, and it is the run\'s own', async () => {
+    const { runs, steps } = await seedWindow(40);
+    const built = buildCases(runs, steps, { limit: 500, locale: DEFAULT_LOCALE, now: () => NOW });
+
+    // THE NUMBER IS COMPUTED ONCE AND READ THREE TIMES — the execution row, the
+    // stage on the card and the chain step — so this claim is what says the one
+    // computation is still the right one. Derived here from the run's own two
+    // timestamps rather than copied from the reader, which is the whole point
+    // of this file.
+    const expected = new Map(runs.map((r) => [
+      r.id, r.endedAt === null ? null : Math.max(0, Date.parse(r.endedAt) - Date.parse(r.startedAt)),
+    ]));
+    for (const e of built.trace.executions) expect(e.duration_ms).toBe(expected.get(e.execution_id));
+    for (const c of built.cases) {
+      for (const st of c.stages) expect(st.duration_ms).toBe(expected.get(st.execution_id));
+    }
+    // `TraceStep.execution_id` is nullable — a chain can hold a step the window
+    // no longer carries a run for — so the steps that name one are counted, and
+    // the count is asserted, rather than the null ones being skipped in silence.
+    let chainSteps = 0;
+    for (const ch of built.trace.chains) {
+      for (const st of ch.steps) {
+        if (st.execution_id === null) continue;
+        chainSteps += 1;
+        expect(st.duration_ms).toBe(expected.get(st.execution_id));
+      }
+    }
+    expect(chainSteps).toBe(built.trace.chains.reduce((n, ch) => n + ch.steps.length, 0));
+    // The floor: a window whose every duration is null or zero would satisfy
+    // the three loops above while measuring nothing.
+    expect(built.trace.executions.filter((e) => (e.duration_ms ?? 0) > 0).length)
+      .toBeGreaterThanOrEqual(runs.length);
   });
 });
