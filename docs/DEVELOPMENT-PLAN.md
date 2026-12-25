@@ -200,13 +200,17 @@ known vulnerabilities or broken versions justify a dependency change.
    package was vulnerable anyway »*, so a scheduled audit that opens an issue
    rather than reddening a suite is the shape that would satisfy both of that
    decision's grounds.
-6. **Phase 11, a Friday — and the catalogue arc is FINISHED, so start
-   elsewhere:** `B-32` is closed with `B-25`. The four catalogues now carry no
-   leaf key, no section member and no slice member that nothing reaches, and the
-   residue the screen capture reports is **zero** (38 of 38 surviving `landing`
-   values proved on screen, 2026-12-25). The remedy needed no type checker: the
-   indexed-access type on the prop is the link (`D27`). The next byte off the
-   first paint is not in this arc — the eager chunk is `react-dom` 39 % and
-   `src/i18n/console.ts` 12.6 %, and `B-18` is the decision about where the
-   third one is provided.
+6. **Phase 11, a Friday — the read path is now measured and attributed:**
+   `B-33` is closed. The window's sort read its two keys inside the comparator,
+   so a rebuild cost what the window's DISORDER cost rather than what its size
+   cost — `Date.parse` per rebuild **9,416 → 1,700** at the 500-run ceiling and
+   `buildCases` **1.751 → 0.981 ms**, output byte-identical (2026-12-25-4). What
+   is left in that function is attributed: the term that grows with `raw_log` is
+   `tagAttack`, i.e. `B-06`, whose only lever changes what is DETECTED and is a
+   human's; the two parse sites still inside it are 200 + 500 at the ceiling and
+   need a wire-type change or extra bookkeeping. The next unexamined term is the
+   `recentRuns` `SELECT *` half that `docs/traps.md` leaves open and measured.
+   On the bundle side the catalogue arc stays finished: the eager chunk is
+   `react-dom` 39 % and `src/i18n/console.ts` 12.6 %, and `B-18` is the decision
+   about where the third one is provided.
 7. **Phase 2:** waits on a human (model key + real alerts).
