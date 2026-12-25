@@ -474,6 +474,21 @@ interface SectionReads {
  * unit test. The name-keyed form is weaker in the safe direction only: a
  * collision adds a read or an `unaccounted` entry, never removes one.
  */
+/**
+ * The corpus, parsed ONCE.
+ *
+ * Two rules below read the same 140 files as syntax trees, and the parse is
+ * what they cost: measured on this machine, the second parse was **370 ms** of
+ * this file's import, with `tests` unchanged. `createSourceFile` is pure — it
+ * takes text and hands back a tree, with no program and no checker — so one
+ * array serves both, and a third reader costs nothing to add.
+ */
+const parsedSources: ReadonlyArray<{ file: string; sf: ts.SourceFile }> = sourceFiles.map((file) => ({
+  file,
+  sf: ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.ESNext, true,
+    file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS),
+}));
+
 const sectionReads = (() => {
   const reads = new Map<string, SectionReads>();
   const of = (name: string): SectionReads => {
@@ -482,9 +497,7 @@ const sectionReads = (() => {
     return s;
   };
 
-  for (const file of sourceFiles) {
-    const sf = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.ESNext, true,
-      file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+  for (const { file, sf } of parsedSources) {
     const at = (n: ts.Node): string =>
       `${relative(process.cwd(), file)}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1}`;
 
@@ -800,12 +813,6 @@ interface PathReads {
  * the census and the reads together.
  */
 const typedPaths = (() => {
-  const parsed = sourceFiles.map((file) => ({
-    file,
-    sf: ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.ESNext, true,
-      file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS),
-  }));
-
   const reads = new Map<string, PathReads>();
   const of = (p: CataloguePath): PathReads => {
     let r = reads.get(pathKey(p));
@@ -820,7 +827,7 @@ const typedPaths = (() => {
   /** Per file, the aliases a `type X = Catalogue['a']` introduces. */
   const aliasesIn = new Map<string, Map<string, CataloguePath>>();
 
-  for (const { file, sf } of parsed) {
+  for (const { file, sf } of parsedSources) {
     const aliases = new Map<string, CataloguePath>();
     aliasesIn.set(file, aliases);
     const findAliases = (n: ts.Node): void => {
@@ -853,7 +860,7 @@ const typedPaths = (() => {
     return null;
   };
 
-  for (const { file, sf } of parsed) {
+  for (const { file, sf } of parsedSources) {
     const findDeclared = (n: ts.Node): void => {
       if ((ts.isPropertySignature(n) || ts.isParameter(n) || ts.isPropertyDeclaration(n))
         && ts.isIdentifier(n.name)) {
@@ -884,7 +891,7 @@ const typedPaths = (() => {
   const pathsEndingIn = (name: string): CataloguePath[] =>
     declared.filter((p) => p.keys[p.keys.length - 1] === name);
 
-  for (const { file, sf } of parsed) {
+  for (const { file, sf } of parsedSources) {
     const where = (n: ts.Node): string =>
       `${relative(process.cwd(), file)}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1}`;
 
