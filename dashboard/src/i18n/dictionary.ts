@@ -352,11 +352,6 @@ export interface Dictionary {
     descriptions: Record<string, string>;
   };
   landing: {
-    kicker: string;
-    title: string;
-    lede: string;
-    stats: Array<{ value: string; label: string }>;
-    problems: Array<{ title: string; body: string }>;
     flowCaption: string;
     diagram: {
       localLabel: string;
@@ -381,12 +376,8 @@ export interface Dictionary {
     };
     zonesLede: string;
     zones: Array<{ range: string; title: string; body: string; tone: 'green' | 'orange' | 'red' }>;
-    costTitle: string;
     costLede: string;
     funnel: Array<{ label: string; note: string; share: number }>;
-    coverage: Array<{ name: string; what: string; live: boolean }>;
-    statusLive: string;
-    rules: Array<{ title: string; body: string }>;
   };
   settings: {
     heading: string;
@@ -850,29 +841,6 @@ const EN: Dictionary = {
     },
   },
   landing: {
-    kicker: 'Automated security pipeline',
-    title: 'Ship code.',
-    lede:
-      'VulnPipe reads the code you write — or the code an AI wrote for you — and tells you, in plain language, where somebody could get to data that is not theirs. No security background required, no raw report to decipher.',
-    stats: [
-      { value: '7', label: 'steps, all visible while they run' },
-      { value: '10-15%', label: 'of findings ever reach the most capable model' },
-      { value: '0', label: 'lines of JSON you have to read' },
-    ],
-    problems: [
-      {
-        title: 'Working is not the same as safe',
-        body: 'A route that returns an order by its number works perfectly in your tests — where you only ever ask for your own orders. Nothing in the tests tells you that number 1042 belongs to somebody else.',
-      },
-      {
-        title: 'Classic tools speak to specialists',
-        body: 'Standard scanners output rule identifiers, severity matrices and stack traces. They assume you already know what to do with them. If you do not, the output is noise.',
-      },
-      {
-        title: 'And they cost a fortune to run on every commit',
-        body: 'Running a large model over an entire codebase at every push is what makes AI security tools expensive. Most of that work is spent confirming code that was obviously fine.',
-      },
-    ],
     flowCaption:
       'Everything on the left of the filter runs on your machine or on low-cost models. The step that really spends tokens is the last one, and it only ever sees a shortlist.',
     diagram: {
@@ -918,7 +886,6 @@ const EN: Dictionary = {
         tone: 'red',
       },
     ],
-    costTitle: 'Why this costs almost nothing',
     costLede:
       'The most capable model is not a scanner, it is a referee. It is called once, at the end, on what survived every check that cost nothing.',
     funnel: [
@@ -926,47 +893,6 @@ const EN: Dictionary = {
       { label: 'Suspicious enough to look at', note: 'pattern checks, still no tokens', share: 45 },
       { label: 'Examined by a local or cheap model', note: 'the bulk of the analysis', share: 25 },
       { label: 'Sent to the most capable model', note: 'the only step that really spends', share: 12 },
-    ],
-    coverage: [
-      {
-        name: 'IDOR',
-        what: 'Someone reads or edits another user’s data by changing a number in the address.',
-        live: true,
-      },
-      {
-        name: 'SQL injection',
-        what: 'Someone makes your database run their own commands through a form or a URL.',
-        live: false,
-      },
-      {
-        name: 'XSS',
-        what: 'Someone injects code that runs in your other visitors’ browsers.',
-        live: false,
-      },
-      {
-        name: 'Security misconfiguration',
-        what: 'A protection is missing or misconfigured, leaving a door open.',
-        live: false,
-      },
-    ],
-    statusLive: 'Available',
-    rules: [
-      {
-        title: 'Plain language first, always',
-        body: 'Every finding carries a human summary: what somebody could actually do, and which direction to fix it. Technical detail exists, but it stays folded until you ask.',
-      },
-      {
-        title: 'An unchecked address is never called safe',
-        body: 'If a detector fails on a route, it is reported as a failure. A partial scan that looks complete is worse than no scan.',
-      },
-      {
-        title: 'Your code stays where you put it',
-        body: 'Indexing runs on your machine. Detection can run entirely on a local model. A public repository is cloned to a temporary copy and deleted afterwards.',
-      },
-      {
-        title: 'Nothing is spent without your word',
-        body: 'The estimate step reads your code and prices the work without calling a single model. You decide whether it happens.',
-      },
     ],
   },
   settings: {

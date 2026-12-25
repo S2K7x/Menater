@@ -130,7 +130,6 @@ export interface ConsoleDictionary {
     loading: string;
     save: string;
     saving: string;
-    cancel: string;
     copy: string;
     copied: string;
     /**
@@ -145,9 +144,6 @@ export interface ConsoleDictionary {
     retry: string;
     retrying: string;
     unknown: string;
-    close: string;
-    show: string;
-    hide: string;
   };
 
   /**
@@ -1423,7 +1419,6 @@ const EN: ConsoleDictionary = {
     loading: 'Loading…',
     save: 'Save',
     saving: 'Saving…',
-    cancel: 'Cancel',
     copy: 'Copy',
     copied: 'Copied',
     copyOf: (what) => `Copy: ${what}`,
@@ -1431,9 +1426,6 @@ const EN: ConsoleDictionary = {
     retry: 'Try again',
     retrying: 'Trying again…',
     unknown: 'unknown',
-    close: 'Close',
-    show: 'Show',
-    hide: 'Hide',
   },
 
   pageHead: {
