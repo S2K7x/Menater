@@ -55,8 +55,9 @@
  */
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 import { consoleDictionary } from '../i18n/console.ts';
@@ -185,7 +186,7 @@ const everyCatalogue = (): Array<[string, string]> => [
   ...strings(dictionary('en')).map(([path, value]): [string, string] => [`analysis.${path}`, value]),
 ];
 
-const sourceText = (() => {
+const sourceFiles = (() => {
   const files: string[] = [];
   const walk = (dir: string): void => {
     for (const entry of readdirSync(dir)) {
@@ -198,8 +199,10 @@ const sourceText = (() => {
   };
   walk(join(process.cwd(), 'server'));
   walk(join(process.cwd(), 'src'));
-  return code(files.map((f) => readFileSync(f, 'utf8')).join('\n'));
+  return files;
 })();
+
+const sourceText = code(sourceFiles.map((f) => readFileSync(f, 'utf8')).join('\n'));
 
 /**
  * "Publication" is in there too: the Health fold was titled with it, and a
@@ -372,6 +375,237 @@ describe('no catalogue carries a message nothing asks for', () => {
     const unnecessary = REACHED_BY_KEY.filter(
       (section) => orphans(dictionary('en'), REACHED_BY_KEY.filter((s) => s !== section)).length === 0);
     expect(unnecessary).toEqual([]);
+  });
+});
+
+/**
+ * ============================================================================
+ * AND THE MEMBER THE SUBSTRING RULE CANNOT SEE: ONE SECTION VOUCHING FOR
+ * ANOTHER, INSIDE ONE CATALOGUE
+ *
+ * The rule above asks whether a key's NAME appears anywhere in the corpus,
+ * which is one concatenated string. That is deliberately one-directional — it
+ * under-reports rather than flagging a live key — and the price is written in
+ * this file's own header. What was never written down is WHERE the price falls
+ * hardest: on a section's DIRECT members, whose names are the shortest and
+ * most ordinary words a catalogue holds.
+ *
+ * `analysis.landing` is the measured case. It declares fifteen members and two
+ * components read six of them; the other nine — `kicker`, `title`, `lede`,
+ * `stats`, `problems`, `costTitle`, `coverage`, `statusLive`, `rules` — are
+ * prose from a landing page that went away with the merge, and every one of
+ * them reads as used for ever because those nine are words. `console.common`
+ * is the same defect one notch worse: `cancel`, `close`, `show` and `hide` are
+ * vouched for by `rules.cancel`, `intel.show` and `intel.hide` — keys of
+ * OTHER SECTIONS OF THE SAME CATALOGUE. No amount of naming the catalogues
+ * correctly can reach that, because the corpus is not where the collision is.
+ *
+ * SO THIS RULE ASKS A DIFFERENT QUESTION: not *is this name written anywhere*,
+ * but *is this member REACHED*. It reads the source as a syntax tree rather
+ * than as text, and follows the one hop that defeats a substring match — the
+ * alias. `DocsPanel` writes `const l = t.landing` and then `l.diagram`, so the
+ * member a component actually names is `diagram` on an identifier called `l`,
+ * and the word `landing` appears nowhere near it.
+ *
+ * WHY THIS IS NOT THE THING 2026-09-13 RULED OUT. That night wrote *« do not
+ * try to make the dead-key rule exact by parsing `am.x` / `t.x` accessors:
+ * destructuring defeats it, and a rule that flags a live string is a rule
+ * somebody deletes »*. Both halves of that are answered rather than ignored.
+ * Destructuring defeats a REGEX; a syntax tree reads `const { zones } =
+ * t.landing` as a read of `zones`, and this reader does. And the second half
+ * is the design constraint: a reader that cannot account for a read must
+ * REFUSE TO JUDGE the section rather than call the member dead. Every anchor
+ * it finds is classified, and anything it does not model — the section indexed
+ * by a computed value, spread, passed whole, bound to an array pattern — goes
+ * into `unaccounted`, and one entry there takes the whole section out of the
+ * sweep. A failure of the instrument is not allowed to look like a dead key,
+ * which is this project's first trap family turned on the test itself.
+ *
+ * It is CONSERVATIVE in the other direction too, and that is what makes it
+ * safe rather than clever: it keys on the member name alone, so an unrelated
+ * `node.header` somewhere in the engine counts as a read of the catalogue's
+ * `header` section — or, more often, lands in `unaccounted` and withdraws the
+ * section. Measured: of the 50 object sections the four catalogues declare, it
+ * accounts for every read of **15** and withdraws from 35. It is the subtraction
+ * on those 15 that is a claim; the 35 keep exactly the cover the substring rule
+ * above already gives them, which is why this rule is ADDED to that one and
+ * does not replace it.
+ * ============================================================================
+ */
+
+/** What one section's members are reached by, across the whole corpus. */
+interface SectionReads {
+  /** Member names reached by a literal: `l.diagram`, `t['landing'].zones`. */
+  read: Set<string>;
+  /** Reads this reader does not model. One entry withdraws the section. */
+  unaccounted: string[];
+}
+
+/**
+ * Every read of every section name, from the syntax tree of the same corpus.
+ *
+ * ONE pass per file for all sections at once: a pass per section would be 50
+ * walks of 140 files, and the whole point of reading the tree instead of the
+ * text is that it is affordable exactly once.
+ *
+ * The parse is SYNTACTIC — `createSourceFile`, no program and no type checker.
+ * A checker would answer "is this expression the catalogue's `landing`" exactly
+ * instead of by name, and it costs a full type-check of the project inside a
+ * unit test. The name-keyed form is weaker in the safe direction only: a
+ * collision adds a read or an `unaccounted` entry, never removes one.
+ */
+const sectionReads = (() => {
+  const reads = new Map<string, SectionReads>();
+  const of = (name: string): SectionReads => {
+    let s = reads.get(name);
+    if (!s) { s = { read: new Set<string>(), unaccounted: [] }; reads.set(name, s); }
+    return s;
+  };
+
+  for (const file of sourceFiles) {
+    const sf = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.ESNext, true,
+      file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
+    const at = (n: ts.Node): string =>
+      `${relative(process.cwd(), file)}:${sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1}`;
+
+    /**
+     * The name a node reaches by a LITERAL, or null if it is computed.
+     *
+     * Three spellings reach a member by name and all three occur here:
+     * `x.landing`, `x['landing']` and — in `Diagrams.tsx` — the type query
+     * `Dictionary['landing']['diagram']`, which is a type node and not an
+     * expression. Missing the type form would have made three live members of
+     * `landing` read as dead.
+     */
+    const named = (n: ts.Node): string | null => {
+      if (ts.isPropertyAccessExpression(n)) return n.name.text;
+      if (ts.isElementAccessExpression(n) && n.argumentExpression
+        && ts.isStringLiteral(n.argumentExpression)) return n.argumentExpression.text;
+      if (ts.isIndexedAccessTypeNode(n) && ts.isLiteralTypeNode(n.indexType)
+        && ts.isStringLiteral(n.indexType.literal)) return n.indexType.literal.text;
+      return null;
+    };
+    /** Is `node` the OBJECT that `parent` reaches into, rather than its key? */
+    const reachesInto = (parent: ts.Node, node: ts.Node): boolean =>
+      (ts.isPropertyAccessExpression(parent) && parent.expression === node)
+      || (ts.isElementAccessExpression(parent) && parent.expression === node)
+      || (ts.isIndexedAccessTypeNode(parent) && parent.objectType === node);
+
+    const aliasOf = new Map<string, string>();
+    const anchors: Array<[string, ts.Node]> = [];
+    const collect = (n: ts.Node): void => {
+      const name = named(n);
+      if (name !== null) anchors.push([name, n]);
+      ts.forEachChild(n, collect);
+    };
+    collect(sf);
+
+    for (const [name, anchor] of anchors) {
+      const s = of(name);
+      const parent = anchor.parent;
+      if (!parent) { s.unaccounted.push(`${at(anchor)} reached outside any expression`); continue; }
+      if (reachesInto(parent, anchor)) {
+        const member = named(parent);
+        if (member !== null) s.read.add(member);
+        else s.unaccounted.push(`${at(anchor)} indexed by a computed value`);
+        continue;
+      }
+      if (ts.isVariableDeclaration(parent) && parent.initializer === anchor) {
+        if (ts.isIdentifier(parent.name)) { aliasOf.set(parent.name.text, name); continue; }
+        if (ts.isObjectBindingPattern(parent.name)) {
+          // `const { zones } = t.landing` — the half a regex cannot read.
+          for (const element of parent.name.elements) {
+            if (element.dotDotDotToken) { s.unaccounted.push(`${at(element)} rest in a destructure`); continue; }
+            const key = element.propertyName ?? element.name;
+            if (ts.isIdentifier(key) || ts.isStringLiteral(key)) s.read.add(key.text);
+            else s.unaccounted.push(`${at(element)} computed key in a destructure`);
+          }
+          continue;
+        }
+        s.unaccounted.push(`${at(anchor)} bound to ${ts.SyntaxKind[parent.name.kind]}`);
+        continue;
+      }
+      // Passed to a component, spread, returned, compared: the members read
+      // downstream are not visible from here, so the section withdraws.
+      s.unaccounted.push(`${at(anchor)} ${ts.SyntaxKind[parent.kind]}`);
+    }
+
+    if (aliasOf.size > 0) {
+      const followAliases = (n: ts.Node): void => {
+        if (ts.isIdentifier(n) && aliasOf.has(n.text)) {
+          const s = of(aliasOf.get(n.text) as string);
+          const parent = n.parent;
+          if (parent && reachesInto(parent, n)) {
+            const member = named(parent);
+            if (member !== null) s.read.add(member);
+            else s.unaccounted.push(`${at(n)} the alias is indexed by a computed value`);
+          } else if (parent && ts.isVariableDeclaration(parent) && parent.name === n) {
+            // The binding itself, already counted where it was bound.
+          } else if (parent) {
+            s.unaccounted.push(`${at(n)} the alias travels whole (${ts.SyntaxKind[parent.kind]})`);
+          }
+        }
+        ts.forEachChild(n, followAliases);
+      };
+      followAliases(sf);
+    }
+  }
+  return reads;
+})();
+
+/** The sections this reader accounts for every read of, and may judge. */
+const judgeable = (catalogue: unknown): Array<[string, string[]]> =>
+  Object.entries(catalogue as Record<string, unknown>)
+    .filter(([, value]) => !!value && typeof value === 'object' && !Array.isArray(value))
+    .filter(([name]) => (sectionReads.get(name)?.unaccounted.length ?? 1) === 0)
+    .map(([name, value]): [string, string[]] =>
+      [name, Object.keys(value as object).filter((k) => !/^\d+$/.test(k))]);
+
+/** Members a judgeable section declares and nothing reaches. */
+const unreached = (catalogue: unknown, prefix: string): string[] =>
+  judgeable(catalogue).flatMap(([name, declared]) => {
+    const read = sectionReads.get(name)?.read ?? new Set<string>();
+    return declared.filter((m) => !read.has(m)).map((m) => `${prefix}${name}.${m}`);
+  });
+
+const EVERY_CATALOGUE: Array<[string, unknown]> = [
+  ['', consoleDictionary('en')],
+  ['guide.', guideCatalogue('en')],
+  ['server.', messages('en')],
+  ['analysis.', dictionary('en')],
+];
+
+describe('no catalogue section carries a member nothing reaches', () => {
+  it('read the corpus as a syntax tree, and judges a real share of it', () => {
+    // A sweep that finds nothing must not pass for the wrong reason. Two ways
+    // this one could: no file parsed, or every section withdrawn.
+    expect(sourceFiles.length).toBeGreaterThan(100);
+    const judged = EVERY_CATALOGUE.flatMap(([, catalogue]) => judgeable(catalogue));
+    expect(judged.length).toBeGreaterThanOrEqual(12);
+    expect(judged.flatMap(([, declared]) => declared).length).toBeGreaterThan(80);
+  });
+
+  it('follows an alias, which is the hop a substring match cannot', () => {
+    // `DocsPanel` writes `const l = t.landing` and then reads six members off
+    // `l`. Without the alias hop every one of them reads as unreached, and
+    // this rule would report six live members of a rendered figure.
+    const read = sectionReads.get('landing')?.read ?? new Set<string>();
+    expect([...read].sort()).toEqual(
+      ['costLede', 'diagram', 'flowCaption', 'funnel', 'zones', 'zonesLede']);
+  });
+
+  it('withdraws from a section whose reads it cannot account for', () => {
+    // The guard that makes the rule safe: `status` is handed around whole, so
+    // the reader says so instead of calling its members dead. An exemption
+    // that covered nothing would be a hole, so this asserts it covers
+    // something real, by name.
+    expect(sectionReads.get('status')?.unaccounted.length ?? 0).toBeGreaterThan(0);
+    expect(judgeable(dictionary('en')).map(([name]) => name)).not.toContain('status');
+  });
+
+  it('reaches every member of every section it judges', () => {
+    const offenders = EVERY_CATALOGUE.flatMap(([prefix, catalogue]) => unreached(catalogue, prefix));
+    expect(offenders).toEqual([]);
   });
 });
 
