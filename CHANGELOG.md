@@ -58,6 +58,16 @@ since 2026-08-18) and in `docs/archive/ROADMAP-detail.md`.
   ([2026-12-17](docs/nightly-log/2026-12-17.md))
 
 ### Performance
+- B-25 — thirteen catalogue members nothing reaches are gone: nine of
+  `landing` in the code-analysis vocabulary and four of `common` in the
+  console's, which were vouched for by identically named keys of other sections
+  of the SAME catalogue. The sweep gains a reader of accessor expressions — it
+  reads the corpus as a syntax tree, follows an alias (`const l = t.landing`
+  then `l.diagram`), and withdraws from any section whose reads it cannot
+  account for rather than calling a member dead. Eager chunk 445,230 → 442,725
+  bytes, 130.48 → 129.59 kB gzipped; the render-blocking stylesheet is
+  byte-identical and twenty screens render the same 207,742 characters.
+  ([2026-12-25-2](docs/nightly-log/2026-12-25-2.md))
 - B-25 — the code-analysis vocabulary loses 63 keys no screen could reach, and
   the sweep that forbids them now names all four catalogues and reads every
   segment of a key's path instead of the last. Eager chunk 449.36 → 444.99 kB

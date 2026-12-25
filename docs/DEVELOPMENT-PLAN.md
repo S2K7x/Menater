@@ -118,7 +118,7 @@ Runs every night (Wednesday and Tuesday are its dedicated themes).
 
 | Layer | Tooling | State |
 |---|---|---|
-| Unit / integration | vitest — console 2270 tests, VulnPipe 587 | ✅ |
+| Unit / integration | vitest — console 2290 tests, VulnPipe 587 | ✅ |
 | Contract against real Postgres | `MENATER_TEST_PG` in CI | ✅ |
 | Real-pipeline integration | `pipeline-to-case.test.ts`, `injection.test.ts` | ✅ |
 | QA + stress | `VulnPipe npm run qa`, the real-stack pass | ✅ (re-run before alpha) |
@@ -200,8 +200,11 @@ known vulnerabilities or broken versions justify a dependency change.
    package was vulnerable anyway »*, so a scheduled audit that opens an issue
    rather than reddening a suite is the shape that would satisfy both of that
    decision's grounds.
-6. **Phase 11, a Friday:** `B-25`'s remaining half — nine dead `landing`
-   members (33 leaves, 2,052 characters) that the orphan rule cannot see
-   because their names are ordinary words. It needs a reader of accessor
-   expressions, not a sharper substring match.
+6. **Phase 11, a Friday:** `B-32` — the four nested leaves that are dead by
+   collision UNDER a member that is read (`landing.diagram.free`,
+   `landing.zones[0..2].body`; 4 leaves, 410 characters, measured 2026-12-25).
+   `B-25` is closed: the accessor reader shipped and took the nine `landing`
+   members and four of `console.common` with it. `B-32` needs the value
+   followed into a component, which is a type-aware reader — **not** a deeper
+   walk of the same tree.
 7. **Phase 2:** waits on a human (model key + real alerts).
