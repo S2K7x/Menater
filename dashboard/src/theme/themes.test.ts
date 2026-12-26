@@ -24,7 +24,7 @@
  * ============================================================================
  */
 
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -310,5 +310,142 @@ describe('l’anneau de mise au point se voit sur les six palettes', () => {
       }
     }
     expect(offenders).toEqual([]);
+  });
+});
+
+/* ==========================================================================
+ * THE PILLS — A TONE THAT PAINTS NO GROUND IS MEASURED AGAINST ITS ANCESTORS
+ * ========================================================================== */
+
+/**
+ * `B-31` and `B-34`. A pill is small uppercase text (0.66rem, 10.56 px on the
+ * real build), so WCAG AA asks 4.5:1 of it — the same threshold the risk
+ * palette above already holds `--red` on `--red-bg` to.
+ *
+ * Four of the six tones paint a ground of their own and are measured there.
+ * `.soc-pill-neutral` painted NONE, so its ratio was a property of whatever
+ * happened to be behind the row:
+ *
+ *   the triage table at 1280 px  (`--surface`)   3.62 punk · 3.62 blued · 4.05 attck · 4.43 grayed · 4.70 dark · 5.25 acme
+ *   that row under the pointer   (`--surface-2`) 2.97 blued · 3.00 punk · 3.34 attck · 3.88 grayed · 4.08 dark · 4.25 acme
+ *   the card-mode row at 320 px  (`--panel`)     4.75 punk … 6.23 attck
+ *
+ * Under the pointer it is under AA on ALL SIX themes, including the two that
+ * pass at rest — and hovering a queue row is not a state, it is how the thing
+ * is used.
+ *
+ * One word — « Received », « Closed », « Running », « Awaiting » — three
+ * readings, and the only one any sweep ever took is the one that passes: the
+ * narrow-viewport pass measures 320 px, where `.soc-queue tr` paints `--panel`.
+ *
+ * `.soc-wf-effect-pure` is the second shape of the same defect: it DOES paint a
+ * ground, but `--surface-2` is not the surface it sits on (the node inspector
+ * is `--panel`), and `--muted` on `--surface-2` is 3.79 punk · 3.85 blued ·
+ * 4.36 attck · 4.45 grayed.
+ *
+ * So the rule is not « the neutral pill needs a background ». It is that a
+ * tone's PAIR is measured, on the six palettes, whatever the tone: every rule
+ * of the pill family that sets a `color` sets a `background` in the same rule,
+ * and the two clear 4.5:1 everywhere. Inheriting the ground from an ancestor is
+ * what put three different numbers on one word.
+ */
+describe('a pill carries its own ground, measured on the six palettes', () => {
+  /** Every stylesheet of the application, read off disk — not a list to maintain. */
+  function appSheets(): [string, string][] {
+    const out: [string, string][] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
+        const rel = `${dir}/${entry.name}`;
+        if (entry.isDirectory()) walk(rel);
+        else if (entry.name.endsWith('.css')) out.push([rel, readFileSync(join(root, rel), 'utf8')]);
+      }
+    };
+    walk('src');
+    return out;
+  }
+
+  /** Comments first: `styles.css` names `.soc-pill` in prose, with braces around it. */
+  const strip = (sheet: string) => sheet.replace(/\/\*[\s\S]*?\*\//g, '');
+
+  type PillRule = { sheet: string; selector: string; color?: string; background?: string };
+
+  /** Every rule whose selector names the pill family, in every sheet. */
+  function pillRules(): PillRule[] {
+    const out: PillRule[] = [];
+    for (const [name, sheet] of appSheets()) {
+      for (const m of strip(sheet).matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+        const selector = m[1].trim().split('\n').pop()!.trim();
+        if (!selector.includes('soc-pill')) continue;
+        const colour = /(?:^|[;{\s])color:\s*var\((--[a-z0-9-]+)\)/.exec(m[2]);
+        const ground = /(?:^|[;{\s])background:\s*var\((--[a-z0-9-]+)\)/.exec(m[2]);
+        out.push({
+          sheet: name,
+          selector,
+          ...(colour ? { color: colour[1] } : {}),
+          ...(ground ? { background: ground[1] } : {}),
+        });
+      }
+    }
+    return out;
+  }
+
+  const RULES = pillRules();
+  const TONES = RULES.filter((r) => r.color);
+
+  it('the sweep read the sheets and the rules', () => {
+    // A sweep that finds nothing must not pass. Five sheets today, and nine
+    // tone rules: six `.soc-pill-*` and the three `.soc-wf-effect-*`.
+    expect(appSheets().length, 'stylesheets read').toBeGreaterThanOrEqual(5);
+    expect(RULES.length, 'rules of the pill family').toBeGreaterThanOrEqual(11);
+    expect(TONES.length, 'tones measured').toBeGreaterThanOrEqual(9);
+  });
+
+  it('every tone declares its ground in the rule that declares its colour', () => {
+    // THE DEFECT ITSELF. The ground belongs in the SAME rule: a pair split
+    // across two selectors is a pair nothing can measure, which is how
+    // `.soc-pill-neutral` came to be read against four different surfaces.
+    const groundless = TONES.filter((r) => !r.background).map((r) => `${r.sheet} — ${r.selector}`);
+    expect(groundless, 'tones with no ground of their own').toEqual([]);
+  });
+
+  it.each(THEMES)('%s: every tone/ground pair holds the AA threshold', (theme) => {
+    const t = tokensOf(theme);
+    const under: string[] = [];
+    for (const r of TONES) {
+      if (!r.background) continue;
+      const fg = t.get(r.color!);
+      const bg = t.get(r.background);
+      expect(fg, `${r.color} missing from « ${theme} »`).toBeTruthy();
+      expect(bg, `${r.background} missing from « ${theme} »`).toBeTruthy();
+      const read = ratio(fg!, bg!);
+      // 4.5 — AA for ordinary text. A pill is 10.56 px, not a large text.
+      if (read < 4.5) under.push(`${r.selector}: ${r.color} on ${r.background} = ${read.toFixed(2)}`);
+    }
+    expect(under, `pairs under 4.5:1 in « ${theme} »`).toEqual([]);
+  });
+
+  it('a rule of the family carries BOTH declarations or NEITHER', () => {
+    // The exemption, asserted in the other direction. What this sweep does not
+    // measure are the layout rules — `.soc-pill` itself, `.soc-pill-phrase`,
+    // the credential label's override. A rule painting a ground without naming
+    // the text colour would sit outside the claim above while changing what the
+    // text sits on, so it is refused here.
+    const half = RULES.filter((r) => !r.color && r.background).map((r) => `${r.sheet} — ${r.selector}`);
+    expect(half, 'a ground with no colour').toEqual([]);
+  });
+
+  it('every severity of the model has a measured tone', () => {
+    // `severityClass()` builds `soc-pill-${severity}`, so a fifth severity would
+    // render a class no rule defines: text on no ground, under no contrast
+    // claim at all, because there would be no pair to measure.
+    const types = readFileSync(join(root, 'src', 'lib', 'types.ts'), 'utf8');
+    const union = /export type Severity =([^;]+);/.exec(types);
+    expect(union, 'the Severity union was not found').toBeTruthy();
+    const severities = [...union![1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
+    expect(severities.length, 'severities read').toBeGreaterThanOrEqual(4);
+    const toned = new Set(
+      TONES.flatMap((r) => [...r.selector.matchAll(/\.soc-pill-([a-z0-9-]+)/g)].map((m) => m[1])),
+    );
+    expect(severities.filter((s) => !toned.has(s)), 'severities with no tone').toEqual([]);
   });
 });
