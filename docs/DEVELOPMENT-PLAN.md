@@ -122,7 +122,7 @@ Runs every night (Wednesday and Tuesday are its dedicated themes).
 | Contract against real Postgres | `MENATER_TEST_PG` in CI | ✅ |
 | Real-pipeline integration | `pipeline-to-case.test.ts`, `injection.test.ts` | ✅ |
 | QA + stress | `VulnPipe npm run qa`, the real-stack pass | ✅ (re-run before alpha) |
-| Browser end-to-end in CI | `dashboard/e2e/smoke.ts` — ten screens of the BUILD in Chromium at 320 px and 1280 px, each measured twice: as it loads, then with every disclosure opened by a click. The `smoke` job of `ci.yml` | ✅ `B-QA1`, 2026-12-16; the opened state `B-26`, 2026-12-19. It found `B-23`, fixed 2026-12-24. **It measures no colour**, which is how `B-31` sat under AA at 1280 px on four themes |
+| Browser end-to-end in CI | `dashboard/e2e/smoke.ts` — ten screens of the BUILD in Chromium at 320 px and 1280 px, each measured twice: as it loads, then with every disclosure opened by a click. The `smoke` job of `ci.yml` | ✅ `B-QA1`, 2026-12-16; the opened state `B-26`, 2026-12-19. It found `B-23`, fixed 2026-12-24. **It measures no colour**, which is how `B-31` sat under AA at 1280 px on four themes — closed 2026-12-26 by a sweep over the stylesheet's own tone/ground pairs (`D28`), not by the smoke, which still measures no colour |
 | Security | fencing, SSRF catalogues, body caps, redirects, audit chain | ✅ continuous (Tuesday) |
 | **Dependency audit in CI** | deliberately not automated (network, false reds) | decision `D18`, revisit before 1.0 |
 
@@ -182,13 +182,19 @@ known vulnerabilities or broken versions justify a dependency change.
    word is already printed in the kicker beside it) and the two catalogue
    strings still saying *« shadow mode »* where `CLARITY.md` § 5 makes
    *watch-only mode* the interface's word. One wording pass; all three measured
-   2026-12-19.
-3. **Phase 7 / 11, a Saturday:** `B-31` — `.soc-pill-neutral` paints no
-   background, so the queue's State column is contrast-checked against whatever
-   is behind the row: **3.62 : 1 at 1280 px** on `punk` and `blued`, under AA,
-   and 4.75+ at 320 px where the card-mode row paints one — which is why the
-   narrow-viewport sweep never saw it. Measured on the real build 2026-12-25.
-   Same shape as `B-16`, and a Saturday could take both.
+   2026-12-19. **It is now the only Saturday row that is not a decision.**
+3. **Phase 7 / 11, a Saturday — and the contrast ledger is now complete.**
+   `B-31` and `B-34` are closed: every pill tone carries its own ground and the
+   pair is measured on the six palettes (`D28`), so **0 of 90 pill readings** on
+   the built console are under AA. The census that closed them measured
+   **3,314 readings over ten screens x six themes at 1280 px** and attributes
+   every one of the 786 remaining AA failures to three rows and no more:
+   `B-16` (`--accent` as text, 98 readings, **1.87 : 1 on the active tab
+   label**, and it is three themes rather than two), `B-35` (`--faint` held to a
+   3 : 1 floor it does not owe at 10–12 px, 648 readings, a human's), and
+   `B-36` (`--muted` on `--surface-2` in the sub-tab hint, 8 readings, the same
+   pair `B-34` closed, outside the pill family). `B-36` is the next one a night
+   may take; `B-16` is the loudest and is a human's.
 4. **Phase 4:** write `docs/threat-model.md` (`B-TM1`) on a Sunday or Tuesday.
 5. **Phase 11, a Sunday — and it is a DECISION, not a night:** `B-20`, the
    maintenance npm. Three refreshes running (11-01, and 12-24's two halves)

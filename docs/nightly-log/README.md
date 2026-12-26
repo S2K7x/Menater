@@ -17,6 +17,7 @@ they were — they are memory about live code, and rewriting them would lose it.
 
 | Night | Theme | Subject |
 |---|---|---|
+| [2026-12-26](2026-12-26.md) | Saturday · Interface, clarity, accessibility | B-31/B-34 — a pill that paints no ground of its own is read against whatever the row happens to paint |
 | [2026-12-25-4](2026-12-25-4.md) | Friday · Performance and cost | B-33 — the window's sort read its two keys inside the comparator, so the rebuild cost what the window's disorder cost |
 | [2026-12-25-3](2026-12-25-3.md) | Friday · Performance and cost | B-32 — a slice that travels whole into a component, and the type annotation that says which slice it is |
 | [2026-12-25-2](2026-12-25-2.md) | Friday · Performance and cost | B-25 — one section of a catalogue vouching for another, and the nine members no substring match could see |
