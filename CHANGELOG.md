@@ -30,6 +30,15 @@ since 2026-08-18) and in `docs/archive/ROADMAP-detail.md`.
   ([2026-12-24-2](docs/nightly-log/2026-12-24-2.md))
 
 ### Fixed
+- B-31, B-34 — the triage queue's State column and the pipeline inspector's
+  `pure` label are readable on all six themes at every width. A pill tone that
+  painted no ground of its own was contrast-checked against whatever the row
+  happened to paint: 3.62 : 1 at 1280 px on two themes, 2.97 with the pointer on
+  the row and under WCAG AA on all six there, 4.75 in card mode at 320 px — the
+  one reading any sweep took. Both tones now paint `--panel`, the only surface of
+  this palette every tone clears AA on, and `themes.test.ts` measures each
+  tone/ground pair on the six palettes.
+  ([2026-12-26](docs/nightly-log/2026-12-26.md))
 - B-02 — an alert the entry point refused no longer reads as one still
   arriving. The queue carries a `refused` state — « Refused at entry », under
   the technical failures and over everything still moving — instead of printing

@@ -392,7 +392,22 @@ code { font-family: var(--mono); }
 .soc-pill-medium, .soc-pill-warn { color: var(--orange); background: var(--orange-bg); }
 .soc-pill-low, .soc-pill-ok { color: var(--green); background: var(--green-bg); }
 .soc-pill-info { color: var(--blue); background: var(--blue-bg); }
-.soc-pill-neutral { color: var(--grey); }
+/*
+ * `--panel`, AND THE GROUND IS THE POINT. This tone used to declare a colour
+ * and nothing else, so what « Received » was read against was whatever the row
+ * happened to paint. Measured on the built console, six themes: the triage
+ * table at 1280 px (`--surface`) gave 3.62:1 on punk and blued, the same row
+ * under the pointer (`--surface-2`, `.soc-queue tbody tr:hover`) 2.97 to 4.25
+ * — under AA on ALL SIX — and the card-mode row at 320 px (`--panel`) 4.75 to
+ * 6.23. One word, three readings, and the narrow sweep only ever took the
+ * passing one.
+ *
+ * `--panel` is the one surface of this palette on which EVERY tone of the
+ * product clears AA at worst (grey 4.75, muted 6.00, blue 6.66, orange 5.04,
+ * red 5.51, green 5.36). The pill keeps its `currentColor` border, so painting
+ * the card's own ground in card mode does not make it disappear.
+ */
+.soc-pill-neutral { color: var(--grey); background: var(--panel); }
 .soc-pill-accent { color: var(--accent-fg); background: var(--accent); border-color: var(--accent); }
 /*
  * A pill holding a PHRASE, not a state. The approval head names the action a
@@ -1580,7 +1595,12 @@ code { font-family: var(--mono); }
 .soc-wf-inspector .soc-wf-id { margin: 0 0 12px; font-size: 0.72rem; }
 .soc-wf-inspector code { font-family: var(--mono); color: var(--fg); }
 
-.soc-wf-effect-pure.soc-pill { color: var(--muted); background: var(--surface-2); }
+/* `--panel`, not `--surface-2`: the inspector around this pill IS `--panel`,
+   and `--muted` on `--surface-2` reads 3.79:1 on punk — under AA on four of
+   the six themes, while its `read` and `write` neighbours carry their own
+   tinted ground and clear it everywhere. `pure` has no tint to carry, which
+   is the whole distinction; what it needed was a ground, not a colour. */
+.soc-wf-effect-pure.soc-pill { color: var(--muted); background: var(--panel); }
 .soc-wf-effect-read.soc-pill { color: var(--blue); background: var(--blue-bg); }
 .soc-wf-effect-write.soc-pill { color: var(--orange); background: var(--orange-bg); }
 
