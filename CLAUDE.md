@@ -16,6 +16,7 @@ rules, the map and the commands. The detail lives where it is needed:
 |---|---|
 | What to work on, and in what order | `docs/DEVELOPMENT-PLAN.md` (phases, gates, *Next concrete action*) and `docs/BACKLOG.md` |
 | Why something is the way it is | `DECISIONS.md` — never reopen a decision silently |
+| What this product defends against, and what it does NOT | `docs/threat-model.md` — threat → control → test, checked by `server/threat-model.test.ts`; its § 5 is the uncovered list |
 | How a feature works (console tabs, assistant, ingestion, Lookup, MCP, themes, Docker, CI, settings) | `docs/architecture.md` — read the section for the area you touch |
 | What already went wrong here | `docs/traps.md` — **grep it** for the module / keyword before you change an area |
 | Screens | `CLARITY.md` (method, authoritative) and `DESIGN.md` (look) |

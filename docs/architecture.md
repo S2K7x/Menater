@@ -145,7 +145,7 @@ Two distinct rates, never conflated:
 
 ## MENATER console
 
-`dashboard/` — see [dashboard/README.md](dashboard/README.md).
+`dashboard/` — see [dashboard/README.md](../dashboard/README.md).
 
 ### The merge with VulnPipe
 
@@ -668,11 +668,11 @@ three billboards. When everything shouts, nothing is loud.
 | **A heading level is a size AND an outline** | `UsagePanel` and `LiveActivity` titled themselves `h3` while being siblings of the report. Under a real three-level scale that made them level 3 — and it also mis-stated the document structure to a screen reader. Promote by meaning, not by how big you want the text. **The console half of the product then broke the same rule for a year** with no level 1 at all, so a fix stated in one half is not a fix: see `docs/traps.md` |
 | **Columns merge by QUESTION, and never shrink the facts** | The triage table shows five columns and eight facts: severity sits inside *Alert* (« what is it » and « how bad » are one question), confidence inside *AI decision* (`0.58` means nothing without the verdict it qualifies), dwell under *Received*. A word that leaves the header keeps its definition — via `<Explain term="…" />` on the header and, for a value repeated on every row, a `title` rather than forty `<details>`. The test claims the three VALUES, not the headers: that is what separates a regrouping from a deletion |
 
-**The working file is [CLARITY.md](CLARITY.md).** It carries the same rules with
+**The working file is [CLARITY.md](../CLARITY.md).** It carries the same rules with
 the method behind them: how to measure a screen, why an empty screen must never
 be reviewed empty, which screens no browser sweep can reach, and the checklist
 before shipping a screen change. Read it before changing or adding any screen;
-[DESIGN.md](DESIGN.md) stays the reference for what things look like.
+[DESIGN.md](../DESIGN.md) stays the reference for what things look like.
 
 `readability.test.tsx` asserts the boundary rather than trusting the comments:
 the raw log is behind a closed fold, the incomplete-intelligence banner and a
@@ -863,7 +863,7 @@ immutable by design, which is the right trade — they cannot be rewritten, and
 ## Known state
 
 **The 5 blocking defects are fixed and verified in real runs** (see
-[ROADMAP.md](ROADMAP.md) § 9). The SQL schema is applied, deduplication works,
+[docs/archive/ROADMAP-detail.md](archive/ROADMAP-detail.md) § 9). The SQL schema is applied, deduplication works,
 the audit hash chain is verified — checked again across 2,644 rows written under
 concurrent load, with zero discrepancies.
 

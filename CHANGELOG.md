@@ -13,11 +13,24 @@ since 2026-08-18) and in `docs/archive/ROADMAP-detail.md`.
 ## [Unreleased]
 
 ### Added
+- B-TM1 — `docs/threat-model.md`, the Phase 4 exit gate: 27 threats, each naming
+  the control that answers it and the test that enforces that control, plus the
+  ten things it does NOT cover with their backlog ids. The links are checked —
+  `dashboard/server/threat-model.test.ts` resolves every control file, symbol
+  and test file on every run, and reads the entry points back out of `auth.ts`
+  as a subtraction in both directions.
+  ([2026-12-27](docs/nightly-log/2026-12-27.md))
 - B-QA1 — a browser end-to-end smoke: every screen of the built console loaded
   in Chromium at 320 px and 1280 px, on every pull request.
   ([2026-12-16](docs/nightly-log/2026-12-16.md))
 - A5 — the console says when the pipeline is acting, with one button that
   restores watch-only mode. ([2026-12-14](docs/nightly-log/2026-12-14.md))
+
+### Fixed
+- B-38 (part) — four links in `docs/architecture.md` resolved under `docs/`
+  instead of the repository root, and one of them named a section
+  `ROADMAP.md` has never had. The guard that would have caught them stays
+  open as `B-38`. ([2026-12-27](docs/nightly-log/2026-12-27.md))
 
 ### Security
 - B-24, B-28, B-29 — three published advisories closed in one lockfile refresh:

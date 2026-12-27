@@ -14,7 +14,7 @@ Phase 0   Idea                                   [done]
 Phase 1   Discovery / research                   [done]   -> docs/archive/ROADMAP-detail.md § 1
 Phase 2   Validation (feasibility, PoC)          [partial: real-model validation pending]
 Phase 3   Product definition (PRD, MVP scope)    [done]   -> docs/PRD.md
-Phase 4   Design (architecture, UX, threat model)[mostly done: threat model to write]
+Phase 4   Design (architecture, UX, threat model)[done]   -> docs/threat-model.md
 Phase 5   Project setup (repo, CI, Docker)       [done]
 Phase 6   Iterative build -> MVP (M1..M4)        [in progress: M1 closing, M2 next]
 Phase 7   Tests, QA & security (continuous)      [continuous]
@@ -69,7 +69,7 @@ database, and must never fake it.
 `docs/PRD.md`: problem, users, goals, non-goals, MoSCoW, success metrics.
 Decisions in `DECISIONS.md`. **Gate:** MVP scope written and stable. Met.
 
-## Phase 4 — Design [mostly done]
+## Phase 4 — Design [done]
 
 | Deliverable | Where | State |
 |---|---|---|
@@ -78,10 +78,18 @@ Decisions in `DECISIONS.md`. **Gate:** MVP scope written and stable. Met.
 | Screen-clarity method | `CLARITY.md` | ✅ |
 | Data model / schema | `sql/` | ✅ |
 | Decisions | `DECISIONS.md` | ✅ |
-| **Threat model** | `docs/threat-model.md` | ⛔ to write (backlog `B-TM1`) — the material exists, scattered across `docs/traps.md` |
+| **Threat model** | `docs/threat-model.md` | ✅ `B-TM1`, 2026-12-27 — 27 threats, each naming its control and the test that enforces it, **checked** by `dashboard/server/threat-model.test.ts` |
 
 **Gate:** threat model written, each threat linked to the control and the test
-that enforces it.
+that enforces it. **Met 2026-12-27** — and the evidence is not the document's
+existence but the guard beside it: `dashboard/server/threat-model.test.ts`
+resolves every one of the 27 threats' control files, 71 symbols and 36 test
+files against the tree on every run, and asserts § 3's entry points as a
+subtraction over `auth.ts` in both directions. What the gate does NOT claim is
+coverage: § 5 lists the ten things not covered, each with its backlog id
+(`B-08`, `S1.7`/`S2.1`, `B-03`, `B-10`, `B-13`, `B-15`, `B-37`, `A1`, `D18`,
+and no outside review), which is why `B-08` stays `high` and `A1` stays the
+Phase 2 gate. See [2026-12-27](nightly-log/2026-12-27.md).
 
 ## Phase 5 — Project setup [done]
 
@@ -99,7 +107,7 @@ Small, shippable increments — one per night. Milestones:
 | **M0 — Foundation** | Pipeline (6 workflows, built-in engine), console (10 tabs), VulnPipe, two-tier contract, ingestion (push/pull/hybrid), tuning rules, assistant + MCP (read-only), Lookup, themes, English only, Docker, CI | ✅ done |
 | **M1 — The two halves talk (J0)** | J0.1–J0.9 ✅. Remaining: J0.4 third slice is a *store* (scan history), so it moves to M2 with V1.2 | ◐ closing — gate below |
 | **M2 — Investigation workflow** | S1.1 case assignment & status · S1.2 investigation notes · V1.2 scan history & diff (new / fixed / still there) · J0.4 final slice on top of V1.2 · S1.5 alert correlation | next |
-| **M3 — Identity & trust** | S1.7 distinct roles (read / analyst / approver) · S2.1 authenticated approver (OIDC) · S2.3 asset criticality in the prompt · threat model (Phase 4 gate) | after M2 |
+| **M3 — Identity & trust** | S1.7 distinct roles (read / analyst / approver) · S2.1 authenticated approver (OIDC) · S2.3 asset criticality in the prompt · ~~threat model (Phase 4 gate)~~ ✅ 2026-12-27, which is also where § 2 of it records that there is ONE trust level behind the lock until S1.7 and S2.1 land | after M2 |
 | **M4 — Reach** | V2.3 GitHub Action + pre-commit · V2.4 PR comment · V2.5 server-synced flaw statuses · C1.2 global search · C1.3 browser notifications · C1.5 density | after M3 |
 
 **M1 gate:** every J0 item is ✅ or explicitly moved, `docs/BACKLOG.md` has no
@@ -195,7 +203,15 @@ known vulnerabilities or broken versions justify a dependency change.
    `B-36` (`--muted` on `--surface-2` in the sub-tab hint, 8 readings, the same
    pair `B-34` closed, outside the pill family). `B-36` is the next one a night
    may take; `B-16` is the loudest and is a human's.
-4. **Phase 4:** write `docs/threat-model.md` (`B-TM1`) on a Sunday or Tuesday.
+4. **Phase 4 is CLOSED** (`B-TM1`, 2026-12-27): `docs/threat-model.md`, 27
+   threats each naming a control and a test, checked on every run. What it
+   left behind is **`B-37`** — `publicView()` is a whitelist and only one of
+   its six `SECRET_PATHS` has a claim that the value does not come back out,
+   `webhook.secret`, inside a test about something else. A Tuesday or a
+   Wednesday, and the sweep is the same shape as the pill one: read the
+   catalogue, assert both directions. The two open `high` rows are unchanged
+   and both are a human's: **`B-08`** (an expected-host configuration, and
+   § 5's first line) and **`A1`** (the Phase 2 gate).
 5. **Phase 11, a Sunday — and it is a DECISION, not a night:** `B-20`, the
    maintenance npm. Three refreshes running (11-01, and 12-24's two halves)
    have used `npx npm@11.x` by hand because npm 10.9 both strips all 16 `libc`
