@@ -8,7 +8,8 @@
 import { json, readBody } from '../respond.ts';
 import { invalidate, snapshot } from '../snapshot.ts';
 import { TRIAGE_STATUSES, isTriageStatus } from '../case-triage.ts';
-import { getCaseTriageStore } from '../runtime.ts';
+import { NOTES_PER_CASE_CAP, NOTE_MAX_CHARS, normalizeNoteBody } from '../case-notes.ts';
+import { getCaseNoteStore, getCaseTriageStore } from '../runtime.ts';
 import { pgCause } from '../engine/pg-store.ts';
 import type { Ctx } from './context.ts';
 
@@ -90,6 +91,106 @@ export async function casesRoutes(c: Ctx): Promise<boolean> {
         // unclaimed case, so the caller has to know the write did not land.
         // `pgCause` because `triageFailed` already supplies the sentence.
         return json(res, 503, { error: am.triageFailed(pgCause(err)) });
+      }
+    }
+
+    /**
+     * S1.2 — the investigation notes a human writes on a case.
+     *
+     * ======================================================================
+     * WHY THIS IS MATCHED BEFORE THE CARD, AND NOT AFTER
+     *
+     * The card's route is a PREFIX match on `/api/cases/`, so it would read
+     * `/api/cases/ALERT-1/notes` as a case whose `alert_id` is
+     * `ALERT-1/notes` and answer 404 about an identifier nobody sent. The
+     * triage block above is already here for the same reason; `routes/
+     * context.ts` records that the order these groups are tried in is part of
+     * the behaviour, and inside a group it is part of it too.
+     *
+     * ======================================================================
+     * AN EMPTY LIST IS A POSITIVE CLAIM, SO IT IS NEVER THE ANSWER TO A
+     * FAILURE
+     *
+     * `[]` on a war-room card reads as *nobody has worked on this case yet*,
+     * and an analyst who believes it duplicates whatever is sitting in a table
+     * the console could not query. So a missing store is a named 503 and a
+     * failed read is a named 503 — never a 200 with nothing in it. That branch
+     * is the ORDINARY one on an upgrade: `sql/` runs on a database's first
+     * start only, so an install moving to this version has no `soc_case_note`
+     * and pg answers `relation "soc_case_note" does not exist`.
+     *
+     * Unlike the triage status, a note does NOT ride the snapshot. The number
+     * of notes on a case is unbounded and the snapshot is cached for fifteen
+     * seconds, so a note written now has to be readable now; this route reads
+     * the table directly and has no cache to invalidate.
+     *
+     * ======================================================================
+     * THE BODY IS MEASURED BEFORE THE CASE IS LOOKED UP, AND BEFORE THE
+     * DATABASE
+     *
+     * Same ladder as the triage write one block up: a blank or oversized note
+     * costs no snapshot and no round trip. `readBody` caps the REQUEST at
+     * 256 kB; `NOTE_MAX_CHARS` caps the note, and `NOTES_PER_CASE_CAP` caps
+     * what one case may accumulate in a table that grants no `DELETE`.
+     *
+     * NO `by` FIELD IS READ, for the reason the triage block gives: D13, and
+     * a transport able to author an identity writes an authentication that
+     * never happened.
+     * ======================================================================
+     */
+    const notesMatch = /^\/api\/cases\/(.+)\/notes$/.exec(path);
+    if (notesMatch && (req.method === 'GET' || req.method === 'POST')) {
+      const id = decodeURIComponent(notesMatch[1]!);
+
+      if (req.method === 'POST') {
+        // `readBody` answers `{}` for an empty body, so `body` is simply
+        // absent — and absent is one of the things `normalizeNoteBody`
+        // refuses, along with a string of spaces and a non-string.
+        const body = normalizeNoteBody((await readBody(req)).body);
+        if (body === null) return json(res, 400, { error: am.noteEmpty });
+        // CHARACTERS, the unit the database's own CHECK counts in. Measured
+        // after the trim, because the trim is what will be stored.
+        if (body.length > NOTE_MAX_CHARS) {
+          return json(res, 400, { error: am.noteTooLong(body.length, NOTE_MAX_CHARS) });
+        }
+
+        const snap = await snapshot(locale);
+        if (!snap.cases.some((c) => c.alert_id === id)) {
+          return json(res, 404, { error: am.triageUnknownCase(id) });
+        }
+
+        const store = getCaseNoteStore();
+        if (!store) return json(res, 503, { error: am.noteNoDatabase });
+
+        try {
+          const wrote = await store.add(id, body);
+          // THE CEILING IS A 409, NOT A 400 AND NOT A 503. The request was
+          // well formed and the console is healthy — the state of this one
+          // case is what refused it, which is exactly what 409 says, and the
+          // sentence carries the count that justified it.
+          if (!wrote.ok) {
+            return json(res, 409, { error: am.noteCapReached(wrote.held, NOTES_PER_CASE_CAP) });
+          }
+          return json(res, 200, { alert_id: id, note: wrote.note });
+        } catch (err) {
+          // NAMED, and a 503: an unwritten note is indistinguishable from a
+          // note nobody wrote, so the caller has to know it did not land.
+          return json(res, 503, { error: am.noteFailed(pgCause(err)) });
+        }
+      }
+
+      const store = getCaseNoteStore();
+      if (!store) return json(res, 503, { error: am.notesNoDatabase });
+
+      const snap = await snapshot(locale);
+      if (!snap.cases.some((c) => c.alert_id === id)) {
+        return json(res, 404, { error: am.caseNotFound(id) });
+      }
+
+      try {
+        return json(res, 200, { alert_id: id, notes: await store.notesOf(id) });
+      } catch (err) {
+        return json(res, 503, { error: am.notesUnreadable(pgCause(err)) });
       }
     }
 

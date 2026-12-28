@@ -102,6 +102,43 @@ export interface CaseTriage {
   changed_by: string | null;
 }
 
+/**
+ * S1.2 — one investigation note on a case.
+ *
+ * ============================================================================
+ * A NOTE IS THE HISTORY, SO THE TABLE IS APPEND-ONLY
+ *
+ * `CaseTriage` above answers a question about the PRESENT — does somebody have
+ * this case — and an upsert answers it. A note answers what anybody worked out,
+ * which is a question about the past: many rows per case, no edit and no
+ * delete. `D30`'s argument against a history table for the status is exactly
+ * why this one needs none of its own.
+ *
+ * `id` is a STRING because the column is a `bigserial` and `pg` hands those
+ * back as strings; `Number()` on one loses precision above 2^53. It is also the
+ * tie-break of the read's order, since two notes can share a millisecond.
+ *
+ * Notes do NOT ride the snapshot. `AlertCase.triage` is one row per case and
+ * can, but the number of notes on a case is unbounded, and the snapshot is
+ * cached for fifteen seconds — a note written now has to be readable now. They
+ * are fetched per case instead, which is why there is no `AlertCase.notes`.
+ * ============================================================================
+ */
+export interface CaseNote {
+  /** The `bigserial`, as a string. Also the order's tie-break. */
+  id: string;
+  body: string;
+  created_at: string;
+  /**
+   * The provenance of the note, never a person — `console_self_declared` for
+   * every row until `S2.1`, written by the server and never taken from the
+   * request (`DECISIONS.md` D13). Not nullable: unlike `CaseTriage`, there is
+   * no "no row" case to spell, because a note that does not exist is not in
+   * the list at all.
+   */
+  created_by: string;
+}
+
 export type SourceStatus = 'ok' | 'skipped' | 'unavailable' | 'absent';
 
 export interface EnrichmentSource {

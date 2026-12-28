@@ -25,6 +25,7 @@ import { PIPELINE_WORKFLOWS } from './engine/workflows/pipeline.ts';
 import { ROUTING_WORKFLOWS } from './engine/workflows/routing.ts';
 import { RuleStore } from './rules-store.ts';
 import { CaseTriageStore } from './case-triage.ts';
+import { CaseNoteStore } from './case-notes.ts';
 import type { Queryable } from './audit-chain.ts';
 import { getConfig } from './config.ts';
 
@@ -191,6 +192,27 @@ export function getCaseTriageStore(): CaseTriageStore | null {
   const engine = getEngine();
   if (!engine || !engineCache) return null;
   return new CaseTriageStore(engineCache.pool);
+}
+
+/**
+ * The store of the investigation notes a human writes on a case (S1.2).
+ *
+ * `null` when no database is configured, like every other store here. What
+ * `routes/cases.ts` does with that is NOT what `snapshot.ts` does with a null
+ * triage store: there is no sample set of notes to fall back to, so the notes
+ * route answers a named 503 rather than an empty list — an empty list is the
+ * positive claim *nobody has worked on this case*, and a console with no
+ * database has not earned it.
+ *
+ * Mounted on the engine's own pool, for the reason `getCaseTriageStore` gives:
+ * the notes are read while an analyst has a card open, on the same screen the
+ * runs came from, so a second pool would be a second connection budget for one
+ * screen.
+ */
+export function getCaseNoteStore(): CaseNoteStore | null {
+  const engine = getEngine();
+  if (!engine || !engineCache) return null;
+  return new CaseNoteStore(engineCache.pool);
 }
 
 /**
