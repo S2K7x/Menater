@@ -61,8 +61,10 @@ export async function casesRoutes(c: Ctx): Promise<boolean> {
     const triageMatch = /^\/api\/cases\/(.+)\/triage$/.exec(path);
     if (req.method === 'POST' && triageMatch) {
       const id = decodeURIComponent(triageMatch[1]!);
-      const body = await readBody(req);
-      const status = (body as Record<string, unknown>)?.status;
+      // `readBody` answers `{}` for an empty body and throws for one that is
+      // not an object, so `status` is simply absent — and absent is one of the
+      // things `isTriageStatus` refuses.
+      const status: unknown = (await readBody(req)).status;
       if (!isTriageStatus(status)) {
         return json(res, 400, { error: am.triageStatusInvalid([...TRIAGE_STATUSES]) });
       }
