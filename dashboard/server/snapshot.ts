@@ -24,7 +24,9 @@
  */
 
 import { buildCases, CASE_INPUTS, CASE_OUTPUTS } from './engine/cases.ts';
-import { getEngineStore, pipelineVariables } from './runtime.ts';
+import { getCaseTriageStore, getEngineStore, pipelineVariables } from './runtime.ts';
+import { NEVER_CLAIMED, type CaseTriageStore } from './case-triage.ts';
+import { pgCause } from './engine/pg-store.ts';
 import { readShadowMode } from './engine/transforms/decision.ts';
 import { demoCases } from './demo.ts';
 import { messages, type Locale } from './i18n.ts';
@@ -171,9 +173,17 @@ export function computeMetrics(cases: AlertCase[]): Metrics {
  * Health tab: a known defect you stop seeing is a defect that comes back in
  * production.
  */
-function blockingFindings(cases: AlertCase[], locale: Locale, trace?: TraceReport): string[] {
+function blockingFindings(
+  cases: AlertCase[], locale: Locale, trace?: TraceReport, triageFailure?: string | null,
+): string[] {
   const h = messages(locale).health;
   const out: string[] = [];
+  // FIRST, because it is the one finding about a question the rest of this
+  // screen cannot answer at all: with the triage table unread, every case on
+  // the queue reads « unknown » and two analysts have nothing to tell them
+  // apart from a case nobody has taken. It is also the likeliest finding on an
+  // install that upgraded, since `sql/` runs on a database's first start only.
+  if (triageFailure) out.push(h.findingTriageUnreadable(triageFailure));
   if (cases.some((c) => c.audit && !c.audit.committed)) out.push(h.findingNoAudit);
   if (cases.some((c) => c.errors.some((e) => e.error_code === 'LLM_API_UNAVAILABLE'))) {
     out.push(h.findingModelUnavailable);
@@ -188,6 +198,69 @@ function blockingFindings(cases: AlertCase[], locale: Locale, trace?: TraceRepor
   if (trace?.counts.stalled) out.push(h.findingStalledChains(trace.counts.stalled));
   if (trace?.counts.orphans) out.push(h.findingOrphanRuns(trace.counts.orphans));
   return out;
+}
+
+/**
+ * Attaches the triage status a human set on each case — S1.1's reading half.
+ *
+ * ============================================================================
+ * THE ONE FUNNEL, AND IT IS IN THE LIVE BRANCH ONLY
+ *
+ * `buildCases` writes `triage: null` because the journal does not hold it, and
+ * `repositoryOf` has the same shape for the same reason. The difference is
+ * WHERE each is filled: a repository is resolved for the sample set too, since
+ * an operator's own inventory can name a sample host, while a triage status
+ * cannot be resolved for a case that never existed. So this is called from the
+ * live branch of `buildSnapshot`, and the demonstration paths leave every case
+ * at `null`.
+ *
+ * Doing it by MODE instead — reading `health.mode === 'demo'` afterwards —
+ * would be a second answer to the question the branch already answered, which
+ * is the shape this console has been bitten by twice (`readShadowMode`, the
+ * pipeline authority).
+ *
+ * ============================================================================
+ * A READ THAT FAILED LEAVES EVERY CASE UNKNOWN, AND SAYS SO
+ *
+ * `open` is an answer: it means the table was read and holds no claim on this
+ * case, so nobody is working on it. If the read throws, writing `open` would
+ * tell every analyst that every case is free — the exact failure-looks-like-
+ * success shape this product exists to make impossible, on the column added to
+ * stop two people doing the same work. So the cases keep `null` and the
+ * sentence travels back to the health block.
+ *
+ * That path is not hypothetical: files in `sql/` run on a database's FIRST
+ * start only, so an install upgrading to this version has a full journal and no
+ * `soc_case_triage`. The read then fails with pg's own
+ * `relation "soc_case_triage" does not exist`, which is a sentence an operator
+ * can act on — `pgCause` and not `describePgError`, because the Health tab
+ * renders the finding under a label of its own and the prefix would say
+ * « Database » twice.
+ *
+ * Exported for `case-triage.test.ts`: the failure branch is the half that
+ * matters and it cannot be reached through a store that works.
+ * ============================================================================
+ */
+export async function attachTriage(
+  cases: AlertCase[], store: CaseTriageStore | null,
+): Promise<string | null> {
+  // A console with runs to read HAS a triage store: `getEngineStore()` and
+  // `getCaseTriageStore()` are both built from the one `engineCache`
+  // (`runtime.ts`), so there is no state in which the live branch holds one and
+  // not the other. This is the type checker's question, and leaving every case
+  // at `null` is the answer that matches it.
+  if (!store) return null;
+  try {
+    const statuses = await store.statusesOf(cases.map((c) => c.alert_id));
+    // MUTATED IN PLACE, and that is safe exactly here: these cases were built
+    // by the `buildCases` call three lines up and nothing else holds a
+    // reference to them yet. `withRepositories` copies because it runs on a
+    // snapshot that has already been assembled.
+    for (const c of cases) c.triage = statuses.get(c.alert_id) ?? NEVER_CLAIMED;
+    return null;
+  } catch (err) {
+    return pgCause(err);
+  }
 }
 
 /**
@@ -277,6 +350,10 @@ async function buildSnapshot(locale: Locale): Promise<Built> {
       locale,
     });
 
+    // S1.1 — what a HUMAN decided about each case, which the journal cannot
+    // say. One query for the window, on the same pool the runs came from.
+    const triageFailure = await attachTriage(cases, getCaseTriageStore());
+
     // The audit chain's health, DEDUCED from what the runs recorded rather than
     // asserted: a case whose audit row was never committed is the one thing
     // that makes a decision untraceable.
@@ -294,7 +371,7 @@ async function buildSnapshot(locale: Locale): Promise<Built> {
         healthy: lost === 0,
         detail: lost === 0 ? h.auditOk : h.auditLostRows(lost),
       },
-      blocking_findings: blockingFindings(cases, locale, trace),
+      blocking_findings: blockingFindings(cases, locale, trace, triageFailure),
       checked_at: checkedAt,
     };
     return { cases, metrics: computeMetrics(cases), health, trace };
