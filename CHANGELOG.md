@@ -13,6 +13,13 @@ since 2026-08-18) and in `docs/archive/ROADMAP-detail.md`.
 ## [Unreleased]
 
 ### Added
+- S1.1 (part) — the triage status a human puts on a case: `open` / `in progress`
+  / `closed`, in `soc_case_triage`, written through
+  `POST /api/cases/:id/triage` and carried on every case of the queue and the
+  card. A status that could not be READ is reported as unknown and never as
+  `open`, and the Health tab names `sql/40-case-triage.sql` — the file an
+  upgrading install has to apply by hand, since `sql/` runs on a database's
+  first start only. ([2026-12-28](docs/nightly-log/2026-12-28.md))
 - B-TM1 — `docs/threat-model.md`, the Phase 4 exit gate: 27 threats, each naming
   the control that answers it and the test that enforces that control, plus the
   ten things it does NOT cover with their backlog ids. The links are checked —
