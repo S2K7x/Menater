@@ -8,9 +8,9 @@ section for the area you are about to change.
 ## Contents
 
 1. Stack, pipeline and the design rules (long form)
-2. MENATER console — the merge, the tabs, case triage, the assistant,
-   ingestion, chat notifications, Lookup, MCP, sub-navigation, themes,
-   readability, English only, mobile, navigation
+2. MENATER console — the merge, the tabs, case triage, investigation notes,
+   the assistant, ingestion, chat notifications, Lookup, MCP, sub-navigation,
+   themes, readability, English only, mobile, navigation
 3. Docker — the full stack, and its traps
 4. Continuous integration and auto-merge
 5. The QA and stress pass on the real stack
@@ -416,6 +416,59 @@ constrains that identifier at the door, so a route that wrote a row for any
 string would let anyone past the lock fill a table with no `DELETE`. The limit
 that buys is stated in the refusal: a real case that has aged out of the window
 cannot be marked closed.
+
+### Investigation notes — the history, and why it is a different shape
+
+**`S1.2` is the mirror of `S1.1`, not a copy of it.** The triage status answers
+*does somebody have this case right now* — a question about the present — so it
+is one row per case and an upsert. A note answers *what has anybody worked out
+about it*, which is a question about the past: many rows per case, and
+**append-only**. `D30`'s last sentence left this open deliberately; `D31` is the
+answer.
+
+| Where | What |
+|---|---|
+| `sql/41-case-notes.sql` | `soc_case_note` — `id` (`bigserial`), `alert_id`, `body`, `created_at`, `created_by`. `SELECT`/`INSERT` to the application role and **nothing else**: `UPDATE`, `DELETE` and `TRUNCATE` are revoked |
+| `server/case-notes.ts` | the store: one ordered `SELECT` per card, one conditional `INSERT` per note |
+| `GET /api/cases/:id/notes` | `{ alert_id, notes }` — oldest first |
+| `POST /api/cases/:id/notes` | `{ "body": "…" }`, behind the access lock like every other write |
+
+**Append-only is a grant, not a habit.** A note is what an analyst concluded at
+a moment while an incident was open, and an `UPDATE` would rewrite the record of
+a human decision. The store has no method that could, and the role is refused
+one: `42501 | permission denied for table soc_case_note`, measured. Retracting a
+note is a SECOND note.
+
+**An empty list is a positive claim.** `[]` on a card says *nobody has worked on
+this case yet*, and the analyst who believes it starts the investigation from
+scratch. So `notesOf` THROWS rather than answering an empty list, and the route
+answers a named 503 — never a 200 with nothing in it. **That path is the normal
+one on an upgrade:** files in `sql/` run on a database's FIRST start only, so an
+install moving to this version has a full journal and no `soc_case_note`, and pg
+answers `relation "soc_case_note" does not exist`. One
+`psql -f sql/41-case-notes.sql`.
+
+**Notes do not ride the snapshot, and `triage` does.** The number of notes on a
+case is unbounded and the snapshot is cached for fifteen seconds, so a note
+written now has to be readable now. There is therefore no `AlertCase.notes`, no
+funnel in `snapshot.ts` and no Health finding for an unreadable note table — the
+route's own 503 is the report, and it is the one difference from the triage
+status worth holding onto.
+
+**Two caps, and both exist because nothing can clean this table.**
+`readBody`'s 256 kB bounds the REQUEST and says nothing about accumulation. So
+the note's length is capped in CHARACTERS — `char_length`, so 4,000 accented
+characters are 4,000 characters and not 8,000 bytes — with the same number
+declared in the code and in the CHECK and asserted to agree in both directions;
+and the notes one case may hold are capped inside the `INSERT` itself, so a
+count-then-insert cannot be raced. That ceiling is a bound on **growth**, not an
+exact maximum: at READ COMMITTED, concurrent writers at the ceiling can overshoot
+by their own number, which the constant's header states rather than implies.
+
+**The order of the two blocks is part of the behaviour.** `GET /api/cases/:id`
+is a prefix match, so the notes block is matched BEFORE it — below it, the card
+answers `Case NOTE-1/notes not found`, naming an identifier nobody sent. Both
+sub-resource routes of a case sit above the card for that reason.
 
 ### The in-console assistant
 

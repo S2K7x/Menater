@@ -13,6 +13,14 @@ since 2026-08-18) and in `docs/archive/ROADMAP-detail.md`.
 ## [Unreleased]
 
 ### Added
+- S1.2 (part) — investigation notes on a case, server-side: `soc_case_note`,
+  append-only (the application role is granted `SELECT, INSERT` and refused
+  `UPDATE`, `DELETE` and `TRUNCATE`), read and written through
+  `GET`/`POST /api/cases/:id/notes`. An unreadable table is reported as
+  unreadable and never as a case with no notes, because an empty list is the
+  positive claim *nobody has worked on this*. Two caps that refuse by name: the
+  note's length in characters, and the notes one case may hold.
+  ([2026-12-28-2](docs/nightly-log/2026-12-28-2.md))
 - S1.1 (part) — the triage status a human puts on a case: `open` / `in progress`
   / `closed`, in `soc_case_triage`, written through
   `POST /api/cases/:id/triage` and carried on every case of the queue and the

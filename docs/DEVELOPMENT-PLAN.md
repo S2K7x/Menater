@@ -106,7 +106,7 @@ Small, shippable increments — one per night. Milestones:
 |---|---|---|
 | **M0 — Foundation** | Pipeline (6 workflows, built-in engine), console (10 tabs), VulnPipe, two-tier contract, ingestion (push/pull/hybrid), tuning rules, assistant + MCP (read-only), Lookup, themes, English only, Docker, CI | ✅ done |
 | **M1 — The two halves talk (J0)** | J0.1–J0.9 ✅. Remaining: J0.4 third slice is a *store* (scan history), so it moves to M2 with V1.2 | ✅ **gate met 2026-12-28** — `docs/BACKLOG.md` has no open row tagged `M1`, checked row by row, and the one J0 item left was explicitly moved to M2 as `J0.4c` |
-| **M2 — Investigation workflow** | S1.1 case assignment & status · S1.2 investigation notes · V1.2 scan history & diff (new / fixed / still there) · J0.4 final slice on top of V1.2 · S1.5 alert correlation | ◐ **started 2026-12-28** — `S1.1`'s status half is server-side and shipped (`D30`); its screen and its ASSIGNEE half are still open |
+| **M2 — Investigation workflow** | S1.1 case assignment & status · S1.2 investigation notes · V1.2 scan history & diff (new / fixed / still there) · J0.4 final slice on top of V1.2 · S1.5 alert correlation | ◐ **started 2026-12-28** — both human-axis slices are server-side and shipped: `S1.1`'s status (`D30`) and `S1.2`'s notes (`D31`). What is left of the two is ONE screen, and `S1.1`'s ASSIGNEE half, which needs an identity |
 | **M3 — Identity & trust** | S1.7 distinct roles (read / analyst / approver) · S2.1 authenticated approver (OIDC) · S2.3 asset criticality in the prompt · ~~threat model (Phase 4 gate)~~ ✅ 2026-12-27, which is also where § 2 of it records that there is ONE trust level behind the lock until S1.7 and S2.1 land | after M2 |
 | **M4 — Reach** | V2.3 GitHub Action + pre-commit · V2.4 PR comment · V2.5 server-synced flaw statuses · C1.2 global search · C1.3 browser notifications · C1.5 density | after M3 |
 
@@ -182,23 +182,24 @@ known vulnerabilities or broken versions justify a dependency change.
 
 *Updated by every night that moves the pipeline. One to three lines, never more.*
 
-1. **Phase 6 / M2 is OPEN and `S1.1` is half done.** The M1 gate is met
-   (2026-12-28: no open backlog row tagged `M1`) and M2's first slice shipped —
-   the triage status server-side, `soc_case_triage` + `attachTriage` +
-   `POST /api/cases/:id/triage`, with `triage: null` kept distinct from `open`
-   (`D30`). **What a next night takes, in order:** (a) **the SCREEN**, a
-   Saturday — a control on the queue and the card, and the sort or filter that
-   uses the new column; `CLARITY.md` first, and `grep -n 'weakest sort weight'
-   docs/traps.md` before touching the ordering — a triage `closed` must not
-   bury a case the pipeline is still working on, which is that row's defect in
-   a new column.
-   (b) **`S1.2` investigation notes**, a Monday — the same table shape one
-   column over, and the decision it needs is whether a note is append-only
-   (it decides nothing in the pipeline, so `D30`'s argument against a history
-   table does NOT carry across: a note IS the history). (c) **`V1.2`** scan
-   history, which `J0.4c` waits on. The ASSIGNEE half of `S1.1` — WHICH analyst
-   — is not a night's: it needs an identity, so it is `S1.7`/`S2.1` and a
-   human's.
+1. **Phase 6 / M2's server side is DONE for the human axis, and what is left of
+   it is one SCREEN.** `S1.1`'s triage status shipped 2026-12-28 (`D30`) and
+   `S1.2`'s investigation notes shipped the same day (`D31`): `soc_case_note`,
+   append-only, with `GET`/`POST /api/cases/:id/notes` and a read that refuses
+   rather than answering an empty list. **What a next night takes, in order:**
+   (a) **the SCREEN, a Saturday, and it is ONE screen question carrying both** —
+   the triage control on the queue and the card, and the notes panel beside it.
+   `CLARITY.md` first, and `grep -n 'weakest sort weight' docs/traps.md` before
+   touching the ordering, because a triage `closed` must not bury a case the
+   pipeline is still working on. Two things it must not do: print `open` for
+   `triage: null`, and render an empty notes panel for a 503 — the route answers
+   `notes: []` only when the table ANSWERED, and every other state carries a
+   sentence the panel has to print. A note COUNT per case on the queue would
+   ride the snapshot the way `triage` does and belongs with that screen.
+   (b) **`V1.2`** scan history, the last Monday-shaped item in M2, which `J0.4c`
+   waits on. (c) **`S1.5`** alert correlation, also a Monday. The ASSIGNEE half
+   of `S1.1` — WHICH analyst — is not a night's: it needs an identity, so it is
+   `S1.7`/`S2.1` and a human's.
 2. **Phase 7 / 11, a Saturday:** `B-27` — two headings named « Metrics » on the
    Metrics tab (the levels are right, the names collide, and the distinguishing
    word is already printed in the kicker beside it) and the two catalogue
