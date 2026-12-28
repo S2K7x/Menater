@@ -186,6 +186,28 @@ export interface ServerMessages {
     triageNoDatabase: string;
     /** The write reached the database and the database refused it. */
     triageFailed: (error: string) => string;
+    /**
+     * S1.2 — the note was blank, or nothing but whitespace.
+     *
+     * It names what was written, which is NOTHING, because a note silently
+     * dropped is a note the analyst believes is on the card.
+     */
+    noteEmpty: string;
+    /** The note was longer than the cap: the measurement, and the cap. */
+    noteTooLong: (chars: number, cap: number) => string;
+    /** The case already holds as many notes as it may: the count, and the cap. */
+    noteCapReached: (held: number, cap: number) => string;
+    /** No database means a note has nowhere to be written. */
+    noteNoDatabase: string;
+    /**
+     * No database means the notes cannot be READ, which is not "no notes" —
+     * the same distinction `rulesNoDatabase` draws one screen over.
+     */
+    notesNoDatabase: string;
+    /** The write reached the database and the database refused it. */
+    noteFailed: (error: string) => string;
+    /** The read reached the database and the database refused it. */
+    notesUnreadable: (error: string) => string;
     ruleNotFound: (id: string) => string;
     /** No database means the rules cannot be READ, which is not "no rules". */
     rulesNoDatabase: string;
@@ -471,6 +493,33 @@ const EN: ServerMessages = {
       + 'Settings → Database.',
     triageFailed: (error) =>
       `The triage status was not written: ${error}`,
+    // WHAT WAS WRITTEN, named: "invalid" alone leaves open whether a blank note
+    // was stored as a blank note.
+    noteEmpty:
+      'An investigation note cannot be empty. Nothing was written.',
+    // BOTH NUMBERS. A refusal that gives only the limit makes the writer guess
+    // how far over they are, on a body they cannot see the length of.
+    noteTooLong: (chars, cap) =>
+      `This note is ${chars} characters and the limit is ${cap}. Nothing was written.`,
+    // THE COUNT, because the ceiling is per CASE and the reader has to know it
+    // is this case that is full and not the console.
+    noteCapReached: (held, cap) =>
+      `This case already holds ${held} investigation notes, which is the limit of ${cap}. `
+      + 'Nothing was written.',
+    noteNoDatabase:
+      'No database configured: there is nowhere to record an investigation note. '
+      // WHERE TO FIX IT, like `triageNoDatabase` above.
+      + 'Settings → Database.',
+    notesNoDatabase:
+      'No database configured: the investigation notes cannot be read. An empty list '
+      + 'would read as "no notes", which is not the same thing. Settings → Database.',
+    noteFailed: (error) =>
+      `The investigation note was not written: ${error}`,
+    // NOT an empty list. The same refusal `rulesNoDatabase` makes, for a read
+    // that reached the database and came back with a cause.
+    notesUnreadable: (error) =>
+      `The investigation notes could not be read, so this case may have notes that are `
+      + `not shown: ${error}`,
     ruleNotFound: (id) => `Rule ${id} not found.`,
     rulesNoDatabase:
       'No database configured: the rules cannot be read. An empty list would read '

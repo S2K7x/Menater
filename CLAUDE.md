@@ -44,7 +44,7 @@ Postgres and an applied schema). Three containers: `postgres`, `console`
   production dependency (`pg`)**; the workflow engine in
   `dashboard/server/engine/`; the VulnPipe section in `dashboard/src/vulnpipe/`.
 - **Postgres** — run journal, hash-chained audit, dedup, tuning rules, case
-  triage; schema in
+  triage, investigation notes (append-only); schema in
   `sql/`, applied on the first start only. Pipeline variables are NOT in
   Postgres: `config.json`, re-read on every run by `runtime.ts`.
 - **VulnPipe** — `VulnPipe/`, separate service on port 4319 (tree-sitter, LLM,
