@@ -93,6 +93,11 @@ const steps = new Map<string, StepRecord[]>();
 vi.mock('./runtime.ts', () => ({
   getEngineStore: () => store,
   pipelineVariables: () => new Map<string, unknown>(),
+  // S1.1 — no triage store, which leaves every case's `triage` at `null`: this
+  // file's subject is WHICH SET of runs a snapshot was built from, and a status
+  // on each case would be a second thing for `ids()` to be wrong about. What a
+  // triage store does to a live rebuild is claimed in `case-triage.test.ts`.
+  getCaseTriageStore: () => null,
 }));
 
 vi.mock('./config.ts', () => ({

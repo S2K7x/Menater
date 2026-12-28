@@ -500,6 +500,11 @@ function blankCase(alertId: string, receivedAt: string): AlertCase {
     // Not the journal's business: the inventory is console configuration, and
     // it is attached where the snapshot is assembled. `cases.ts` reads runs.
     repository: null,
+    // Nor is this one, and for a stronger reason: picking a case up produces no
+    // run at all, so there is nothing here to derive it from. `null` is what
+    // this file can honestly say — NOT `open`, which would be a claim about a
+    // table it never read. `snapshot.ts` is the one funnel that fills it.
+    triage: null,
   };
 }
 

@@ -16,7 +16,7 @@ Phase 2   Validation (feasibility, PoC)          [partial: real-model validation
 Phase 3   Product definition (PRD, MVP scope)    [done]   -> docs/PRD.md
 Phase 4   Design (architecture, UX, threat model)[done]   -> docs/threat-model.md
 Phase 5   Project setup (repo, CI, Docker)       [done]
-Phase 6   Iterative build -> MVP (M1..M4)        [in progress: M1 closing, M2 next]
+Phase 6   Iterative build -> MVP (M1..M4)        [in progress: M1 met, M2 started]
 Phase 7   Tests, QA & security (continuous)      [continuous]
 Phase 8   Alpha -> Beta -> RC                    [next after M3]
 Phase 9   Release 1.0                            [later]
@@ -105,8 +105,8 @@ Small, shippable increments — one per night. Milestones:
 | Milestone | Content | State |
 |---|---|---|
 | **M0 — Foundation** | Pipeline (6 workflows, built-in engine), console (10 tabs), VulnPipe, two-tier contract, ingestion (push/pull/hybrid), tuning rules, assistant + MCP (read-only), Lookup, themes, English only, Docker, CI | ✅ done |
-| **M1 — The two halves talk (J0)** | J0.1–J0.9 ✅. Remaining: J0.4 third slice is a *store* (scan history), so it moves to M2 with V1.2 | ◐ closing — gate below |
-| **M2 — Investigation workflow** | S1.1 case assignment & status · S1.2 investigation notes · V1.2 scan history & diff (new / fixed / still there) · J0.4 final slice on top of V1.2 · S1.5 alert correlation | next |
+| **M1 — The two halves talk (J0)** | J0.1–J0.9 ✅. Remaining: J0.4 third slice is a *store* (scan history), so it moves to M2 with V1.2 | ✅ **gate met 2026-12-28** — `docs/BACKLOG.md` has no open row tagged `M1`, checked row by row, and the one J0 item left was explicitly moved to M2 as `J0.4c` |
+| **M2 — Investigation workflow** | S1.1 case assignment & status · S1.2 investigation notes · V1.2 scan history & diff (new / fixed / still there) · J0.4 final slice on top of V1.2 · S1.5 alert correlation | ◐ **started 2026-12-28** — `S1.1`'s status half is server-side and shipped (`D30`); its screen and its ASSIGNEE half are still open |
 | **M3 — Identity & trust** | S1.7 distinct roles (read / analyst / approver) · S2.1 authenticated approver (OIDC) · S2.3 asset criticality in the prompt · ~~threat model (Phase 4 gate)~~ ✅ 2026-12-27, which is also where § 2 of it records that there is ONE trust level behind the lock until S1.7 and S2.1 land | after M2 |
 | **M4 — Reach** | V2.3 GitHub Action + pre-commit · V2.4 PR comment · V2.5 server-synced flaw statuses · C1.2 global search · C1.3 browser notifications · C1.5 density | after M3 |
 
@@ -126,7 +126,7 @@ Runs every night (Wednesday and Tuesday are its dedicated themes).
 
 | Layer | Tooling | State |
 |---|---|---|
-| Unit / integration | vitest — console 2296 tests, VulnPipe 587 | ✅ |
+| Unit / integration | vitest — console 2354 tests, VulnPipe 587 | ✅ |
 | Contract against real Postgres | `MENATER_TEST_PG` in CI | ✅ |
 | Real-pipeline integration | `pipeline-to-case.test.ts`, `injection.test.ts` | ✅ |
 | QA + stress | `VulnPipe npm run qa`, the real-stack pass | ✅ (re-run before alpha) |
@@ -182,9 +182,23 @@ known vulnerabilities or broken versions justify a dependency change.
 
 *Updated by every night that moves the pipeline. One to three lines, never more.*
 
-1. **Phase 6 / M1 → M2:** confirm the M1 gate (no `M1` item left in the
-   backlog), then start M2 with its first self-contained slice — `S1.1`
-   case status (open / in progress / closed by a human), server-side.
+1. **Phase 6 / M2 is OPEN and `S1.1` is half done.** The M1 gate is met
+   (2026-12-28: no open backlog row tagged `M1`) and M2's first slice shipped —
+   the triage status server-side, `soc_case_triage` + `attachTriage` +
+   `POST /api/cases/:id/triage`, with `triage: null` kept distinct from `open`
+   (`D30`). **What a next night takes, in order:** (a) **the SCREEN**, a
+   Saturday — a control on the queue and the card, and the sort or filter that
+   uses the new column; `CLARITY.md` first, and `grep -n 'weakest sort weight'
+   docs/traps.md` before touching the ordering — a triage `closed` must not
+   bury a case the pipeline is still working on, which is that row's defect in
+   a new column.
+   (b) **`S1.2` investigation notes**, a Monday — the same table shape one
+   column over, and the decision it needs is whether a note is append-only
+   (it decides nothing in the pipeline, so `D30`'s argument against a history
+   table does NOT carry across: a note IS the history). (c) **`V1.2`** scan
+   history, which `J0.4c` waits on. The ASSIGNEE half of `S1.1` — WHICH analyst
+   — is not a night's: it needs an identity, so it is `S1.7`/`S2.1` and a
+   human's.
 2. **Phase 7 / 11, a Saturday:** `B-27` — two headings named « Metrics » on the
    Metrics tab (the levels are right, the names collide, and the distinguishing
    word is already printed in the kicker beside it) and the two catalogue

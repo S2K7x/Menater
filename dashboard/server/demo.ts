@@ -28,7 +28,7 @@ import { codeLead } from './engine/code-lead.ts';
 const now = Date.now();
 const at = (minutesAgo: number) => new Date(now - minutesAgo * 60_000).toISOString();
 
-function build(partial: Omit<AlertCase, 'attack' | 'code_lead' | 'dwell_ms' | 'extensions' | 'repository'>): AlertCase {
+function build(partial: Omit<AlertCase, 'attack' | 'code_lead' | 'dwell_ms' | 'extensions' | 'repository' | 'triage'>): AlertCase {
   const stages = partial.stages;
   const last = stages[stages.length - 1];
   const attack = tagAttack(partial.rule_name, partial.raw_log);
@@ -43,6 +43,12 @@ function build(partial: Omit<AlertCase, 'attack' | 'code_lead' | 'dwell_ms' | 'e
     // invented data on a screen whose whole job is to show what was really
     // observed.
     extensions: null,
+    // AND NO TRIAGE STATUS, which is `null` and not `open`. These cases exist
+    // because no database answered, so no triage table answered either — and
+    // `open` is an answer: it says the store was read and holds no claim.
+    // Writing one here would be the one invention this field cannot survive,
+    // since what it reports is whether a PERSON has acted.
+    triage: null,
     attack,
     code_lead: codeLead(attack),
     dwell_ms: last

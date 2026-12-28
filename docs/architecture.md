@@ -8,9 +8,9 @@ section for the area you are about to change.
 ## Contents
 
 1. Stack, pipeline and the design rules (long form)
-2. MENATER console — the merge, the tabs, the assistant, ingestion, chat
-   notifications, Lookup, MCP, sub-navigation, themes, readability, English
-   only, mobile, navigation
+2. MENATER console — the merge, the tabs, case triage, the assistant,
+   ingestion, chat notifications, Lookup, MCP, sub-navigation, themes,
+   readability, English only, mobile, navigation
 3. Docker — the full stack, and its traps
 4. Continuous integration and auto-merge
 5. The QA and stress pass on the real stack
@@ -366,6 +366,56 @@ there, so "which of these ten?" is the whole question that screen asks. It is
 shown only where a repository is
 also named — a sentence about code with no code to point at is the line nobody
 can act on that J0.3 refuses. It resolves, it never acts.
+
+### Case triage — the second state, and the one a human owns
+
+**`CaseState` cannot say whether anybody has picked a case up.** It is derived
+from the engine's journal (`server/engine/cases.ts`), and reading a screen
+produces no run — so a case sitting at *Awaiting approval* reads exactly the
+same whether nobody has opened it or an analyst has had it for twenty minutes.
+Two analysts then work the same alert, each believing nobody else is. That is
+what `S1.1` names, and the remedy is a second axis rather than a wider ladder:
+a status a person sets, stored apart from anything the pipeline wrote.
+
+| Where | What |
+|---|---|
+| `sql/40-case-triage.sql` | `soc_case_triage` — one row per `alert_id`: `status`, `changed_at`, `changed_by`. `SELECT`/`INSERT`/`UPDATE` to the application role, **no `DELETE`** |
+| `server/case-triage.ts` | the store: one `SELECT` per rebuild of the window, one `ON CONFLICT` upsert per write |
+| `server/snapshot.ts` | `attachTriage` — the one funnel, in the LIVE branch only, so the queue and the card can never disagree |
+| `POST /api/cases/:id/triage` | `{ "status": "open" \| "in_progress" \| "closed" }`, behind the access lock like every other write |
+
+Three things about it are decisions rather than details.
+
+**`open` is a value, and the absence of a row is also `open`.** A case nobody
+has claimed is open; an analyst who takes one and hands it back has made a
+decision, and a `DELETE` would erase it. The two are told apart by
+`changed_at`, which is `null` for a case that was never taken — which is why
+the write sets the timestamp explicitly instead of leaving it to the column
+default, since a default does not re-run on an `UPDATE`.
+
+**`triage: null` is not `open`.** `open` is an answer: the table was read and
+holds no claim, so nobody is working on this case. `null` is the absence of an
+answer — no database, the sample set, or a table the read could not reach. The
+store therefore THROWS rather than answering an empty map, `attachTriage`
+leaves every case `null` and hands the cause back, and the Health tab prints
+it. **That path is the normal one on an upgrade:** files in `sql/` run on a
+database's FIRST start only, so an install moving to this version has a full
+journal and no `soc_case_triage` at all, and the finding names the file to
+apply. One `psql -f sql/40-case-triage.sql`.
+
+**It records a claim, not a person.** `changed_by` is written by the server as
+`console_self_declared` and never read off the request: the access lock
+protects access and identifies nobody (`D13`), so a body able to name an
+analyst would be writing an authentication that never happened. Which analyst
+holds a case is `S1.7` and `S2.1`; what ships today is *somebody holds it, and
+since when*, which is the half that stops the collision.
+
+The route refuses before it writes: an unknown status costs no round trip, and
+neither does an `alert_id` the console cannot see — `B-03` records that nothing
+constrains that identifier at the door, so a route that wrote a row for any
+string would let anyone past the lock fill a table with no `DELETE`. The limit
+that buys is stated in the refusal: a real case that has aged out of the window
+cannot be marked closed.
 
 ### The in-console assistant
 

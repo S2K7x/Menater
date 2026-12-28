@@ -59,6 +59,49 @@ export type CaseState =
   | 'refused'
   | 'failed'; // une erreur technique a interrompu la chaine
 
+/**
+ * What a HUMAN has decided about this case, which is a different axis from
+ * `CaseState` (S1.1).
+ *
+ * ============================================================================
+ * TWO STATES, TWO ORIGINS, AND THEY MUST NOT BE ONE COLUMN
+ *
+ * `CaseState` is derived from the engine's journal: it says where the case got
+ * to. It cannot say whether anybody has picked the case up, because the journal
+ * records runs and a person reading a screen produces none. So a case sitting
+ * at `awaiting_approval` reads exactly the same whether nobody has opened it or
+ * an analyst has had it for twenty minutes — and two analysts then work the
+ * same alert, each believing nobody else is.
+ *
+ * `open` is where every case starts and it is NOT a default filled into a gap:
+ * a case nobody has claimed is open, and that is a fact about the claim, not a
+ * stand-in for a missing one. What IS a gap is a triage store that was never
+ * read — see `CaseTriage` below and `AlertCase.triage`.
+ * ============================================================================
+ */
+export type TriageStatus = 'open' | 'in_progress' | 'closed';
+
+/**
+ * The triage status of one case, as the store answered it.
+ *
+ * `changed_at === null` means no row exists: nobody has ever set a status on
+ * this case, so it is open because it was never claimed. A row — any status,
+ * `open` included — carries the moment it was written, which is what tells
+ * "handed back" apart from "never taken".
+ */
+export interface CaseTriage {
+  status: TriageStatus;
+  /** When a human last set it; `null` when the store holds no row. */
+  changed_at: string | null;
+  /**
+   * The provenance of the claim, never a person. The console's lock protects
+   * access and identifies nobody (`DECISIONS.md` D13), so today this is
+   * `console_self_declared` for every row — written by the server, never taken
+   * from the request. `null` when the store holds no row.
+   */
+  changed_by: string | null;
+}
+
 export type SourceStatus = 'ok' | 'skipped' | 'unavailable' | 'absent';
 
 export interface EnrichmentSource {
@@ -230,6 +273,26 @@ export interface AlertCase {
    * card prints the first and must never print the second.
    */
   repository: CaseRepository | null;
+  /**
+   * What a human has decided about this case — `null` when NOTHING ANSWERED.
+   *
+   * ==========================================================================
+   * `null` IS NOT `open`, AND THAT IS THE WHOLE REASON THIS IS NULLABLE
+   *
+   * `open` is an answer: the triage store was read and holds no claim on this
+   * case. `null` is the absence of one — no database configured, the sample
+   * set, or a `soc_case_triage` the read could not reach. Files in `sql/` run
+   * on a database's first start only, so an install upgrading to this version
+   * has runs and no triage table at all; collapsing that into `open` would
+   * print "nobody is working on this" over a table nobody queried, which is
+   * this product's first trap family applied to its own newest column.
+   *
+   * Written `null` by `buildCases` for the same reason `repository` is: the
+   * journal does not hold it. `snapshot.ts` is the one funnel that fills it,
+   * in the live branch only.
+   * ==========================================================================
+   */
+  triage: CaseTriage | null;
   /**
    * J0.2 — this alert says the way in was the application's own code.
    *

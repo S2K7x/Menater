@@ -24,6 +24,7 @@ import { buildRegistry } from './engine/transforms/registry.ts';
 import { PIPELINE_WORKFLOWS } from './engine/workflows/pipeline.ts';
 import { ROUTING_WORKFLOWS } from './engine/workflows/routing.ts';
 import { RuleStore } from './rules-store.ts';
+import { CaseTriageStore } from './case-triage.ts';
 import type { Queryable } from './audit-chain.ts';
 import { getConfig } from './config.ts';
 
@@ -174,6 +175,22 @@ export function getRuleStore(): RuleStore | null {
   const engine = getEngine();
   if (!engine || !engineCache) return null;
   return new RuleStore(engineCache.pool);
+}
+
+/**
+ * The store of the triage status a human puts on a case (S1.1).
+ *
+ * `null` when no database is configured, like every other store here — and
+ * `snapshot.ts` turns that into `triage: null` on every case rather than into
+ * `open`, because the console then knows nothing about who has what. Mounted
+ * on the engine's own pool: a triage status is read on every rebuild of the
+ * queue, beside the runs, so a second pool would be a second connection budget
+ * for the same screen.
+ */
+export function getCaseTriageStore(): CaseTriageStore | null {
+  const engine = getEngine();
+  if (!engine || !engineCache) return null;
+  return new CaseTriageStore(engineCache.pool);
 }
 
 /**

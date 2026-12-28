@@ -174,6 +174,18 @@ export interface ServerMessages {
     portInvalid: (value: string) => string;
     portCaveat: string;
     caseNotFound: (id: string) => string;
+    /**
+     * S1.1 — the triage status was refused because the console cannot see the
+     * case. It names the CONSEQUENCE, because "not found" alone leaves open
+     * whether the status was written anyway.
+     */
+    triageUnknownCase: (id: string) => string;
+    /** The word was none of the three a triage status can be, and which. */
+    triageStatusInvalid: (allowed: string[]) => string;
+    /** No database means a triage status has nowhere to be written. */
+    triageNoDatabase: string;
+    /** The write reached the database and the database refused it. */
+    triageFailed: (error: string) => string;
     ruleNotFound: (id: string) => string;
     /** No database means the rules cannot be READ, which is not "no rules". */
     rulesNoDatabase: string;
@@ -257,6 +269,11 @@ export interface ServerMessages {
     findingBrokenChains: (n: number) => string;
     findingStalledChains: (n: number) => string;
     findingOrphanRuns: (n: number) => string;
+    /**
+     * S1.1 — the triage table could not be read, so no case on the queue can
+     * say whether somebody already has it. Carries pg's own cause.
+     */
+    findingTriageUnreadable: (cause: string) => string;
   };
 }
 
@@ -439,6 +456,21 @@ const EN: ServerMessages = {
     portCaveat:
       'The port answers. That verifies neither the credentials nor that the tables exist \u2014 run the connectivity test on the Health tab for that.',
     caseNotFound: (id) => `Case ${id} not found.`,
+    // WHY THE WINDOW IS NAMED: the console reads a bounded number of recent
+    // runs, so a case can be real and still invisible here. Saying only "not
+    // found" would send somebody looking for a mapping bug at the sender.
+    triageUnknownCase: (id) =>
+      `Case ${id} is not in the console’s current window: no triage status was written.`,
+    // The three words, listed. A refusal that does not say what it would have
+    // accepted is a refusal somebody has to guess their way out of.
+    triageStatusInvalid: (allowed) =>
+      `Triage status must be one of: ${allowed.join(', ')}. Nothing was written.`,
+    triageNoDatabase:
+      'No database configured: there is nowhere to record who is working on this case. '
+      // WHERE TO FIX IT, like `rulesNoDatabase` and `simulateNoEngine` above.
+      + 'Settings → Database.',
+    triageFailed: (error) =>
+      `The triage status was not written: ${error}`,
     ruleNotFound: (id) => `Rule ${id} not found.`,
     rulesNoDatabase:
       'No database configured: the rules cannot be read. An empty list would read '
@@ -594,6 +626,13 @@ const EN: ServerMessages = {
       `${n} chain(s) with no news for over five minutes, and not waiting for an approval. See the Tracking tab.`,
     findingOrphanRuns: (n) =>
       `${n} run(s) attached to no alert: they appear in no case at all. See the Tracking tab.`,
+    // IT NAMES THE FIRST THING TO TRY, because the overwhelmingly likely cause
+    // is an install that upgraded: `sql/` runs on a database's first start
+    // only, so the table is simply not there yet.
+    findingTriageUnreadable: (cause) =>
+      `The case triage table could not be read, so no case can say whether somebody is `
+      + `already working on it — ${cause}. If this install predates the triage table, `
+      + `apply sql/40-case-triage.sql to the database.`,
   },
 };
 
