@@ -48,6 +48,14 @@ since 2026-08-18) and in `docs/archive/ROADMAP-detail.md`.
   open as `B-38`. ([2026-12-27](docs/nightly-log/2026-12-27.md))
 
 ### Security
+- B-37 — a guard over the six `SECRET_PATHS`, in both directions. A sentinel
+  planted at every path the catalogue names reaches neither `GET /api/settings`,
+  nor `PUT /api/settings`, nor the assistant's `get_setup_state`, nor the
+  connection string — and the 47 values the browser does receive are subtracted
+  against a declared list, because three sections of the view travel whole and a
+  secret added inside one of them would need nobody's permission to leave.
+  Nothing was leaking: `publicView()` is a whitelist, so this closes a missing
+  guard and changes no behaviour. ([2026-12-29](docs/nightly-log/2026-12-29.md))
 - B-24, B-28, B-29 — three published advisories closed in one lockfile refresh:
   `vite` 8.3.5 → 8.3.7 on both halves (GHSA-p4f5-76q4-ffq7, critical), `parse5`
   8.0.1 → 8.1.1 on the console (GHSA-wp8c-jm64-5g84, high) and `hono`

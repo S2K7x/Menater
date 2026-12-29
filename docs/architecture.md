@@ -1023,6 +1023,25 @@ was applied on the way in and nowhere else.
 **A setup checklist heads the page**: the four things missing before an alert can
 be triaged, each with its consequence, gone once they are done.
 
+**What the browser is allowed to receive is a closed list, checked in both
+directions.** `SECRET_PATHS` names the six fields that must never travel, and
+`publicView()` is a **whitelist**: it builds the browser's view field by field
+and pairs each secret with a `…Set` boolean, which is what makes a secret unable
+to leak by somebody forgetting to delete it from a copy. The half a whitelist
+cannot do for itself is the other direction — `ingestion`, `console` and
+`inventory` are handed over WHOLE, and `database` is spread and then has one key
+removed — so a field added inside any of them is on the wire the moment it is
+written, with nobody choosing it. `server/public-view-secrets.test.ts` closes
+that: a sentinel planted at every path the catalogue names, absent from
+`GET /api/settings`, `PUT /api/settings`, `get_setup_state` and
+`connectionString(true)`; and every leaf the view puts on the wire subtracted
+against a declared list, over a floor. The chain that makes it structural rather
+than careful is the typecheck — no field of `AppConfig` is optional, so the
+complete configuration that sweep is driven from fails `tsc --noEmit` until a new
+field is filled in, and a filled-in field under a whole-travelling section then
+has to be declared or named as a secret. `SECRET_PATHS` is exported for the
+reason `DB_ENV` is: one table, two readers.
+
 ### Two credential stores, and the one rule they do NOT share
 
 | Store | Holds | File |

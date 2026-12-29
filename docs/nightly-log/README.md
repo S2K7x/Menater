@@ -17,6 +17,7 @@ they were — they are memory about live code, and rewriting them would lose it.
 
 | Night | Theme | Subject |
 |---|---|---|
+| [2026-12-29](2026-12-29.md) | Tuesday · Security | B-37 — `publicView()` is a whitelist, so the sweep that reads the secret catalogue is blind exactly where the whitelist is |
 | [2026-12-28-2](2026-12-28-2.md) | Monday · Feature | S1.2 — an empty list of notes is a positive claim, and a read that did not happen must never make it |
 | [2026-12-28](2026-12-28.md) | Monday · Feature | S1.1 — a case has two states, and the one a human owns cannot be derived from the journal |
 | [2026-12-27](2026-12-27.md) | Sunday · Maintenance and state of the project | B-TM1 — the Phase 4 gate is about LINKS, so the document that names a control and a test is checked against both |
