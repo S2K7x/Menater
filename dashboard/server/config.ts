@@ -173,8 +173,23 @@ export interface AppConfig {
   inventory: { entries: InventoryEntry[] };
 }
 
-/** Paths of the fields that must never be sent back to the browser. */
-const SECRET_PATHS = [
+/**
+ * Paths of the fields that must never be sent back to the browser.
+ *
+ * EXPORTED FOR THE SAME REASON AS `DB_ENV`: one table, two readers. `saveConfig`
+ * reads it to apply rule 2 (an empty field keeps, `null` erases) and
+ * `public-view-secrets.test.ts` reads it to plant a distinctive value at every
+ * path and assert that none of them comes back out of `GET /api/settings`,
+ * `PUT /api/settings` or `get_setup_state`. A sweep that spelled these six
+ * paths itself would say nothing about a seventh.
+ *
+ * `publicView` does NOT read it — it is a whitelist, field by field, which is
+ * what makes a secret unable to leak by somebody forgetting to delete it. That
+ * is also why the guard subtracts the wire's leaves against a declared list:
+ * three of the sections below travel WHOLE, so a secret added inside one of
+ * them would reach the browser without anybody choosing it.
+ */
+export const SECRET_PATHS = [
   'database.password', 'auth.salt', 'auth.hash',
   'webhook.secret', 'tunnel.token',
   // The MCP bearer token. It is the ONLY thing between a published port and

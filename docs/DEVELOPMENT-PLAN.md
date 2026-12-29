@@ -83,13 +83,13 @@ Decisions in `DECISIONS.md`. **Gate:** MVP scope written and stable. Met.
 **Gate:** threat model written, each threat linked to the control and the test
 that enforces it. **Met 2026-12-27** — and the evidence is not the document's
 existence but the guard beside it: `dashboard/server/threat-model.test.ts`
-resolves every one of the 27 threats' control files, 71 symbols and 36 test
+resolves every one of the 27 threats' control files, 71 symbols and 37 test
 files against the tree on every run, and asserts § 3's entry points as a
 subtraction over `auth.ts` in both directions. What the gate does NOT claim is
-coverage: § 5 lists the ten things not covered, each with its backlog id
-(`B-08`, `S1.7`/`S2.1`, `B-03`, `B-10`, `B-13`, `B-15`, `B-37`, `A1`, `D18`,
-and no outside review), which is why `B-08` stays `high` and `A1` stays the
-Phase 2 gate. See [2026-12-27](nightly-log/2026-12-27.md).
+coverage: § 5 lists what is not covered, each line with its backlog id
+(`B-08`, `S1.7`/`S2.1`, `B-03`, `B-10`, `B-13`, `B-15`, `A1`, `D18`, and no
+outside review — **nine since `B-37` closed on 2026-12-29**), which is why
+`B-08` stays `high` and `A1` stays the Phase 2 gate. See [2026-12-27](nightly-log/2026-12-27.md).
 
 ## Phase 5 — Project setup [done]
 
@@ -218,15 +218,23 @@ known vulnerabilities or broken versions justify a dependency change.
    `B-36` (`--muted` on `--surface-2` in the sub-tab hint, 8 readings, the same
    pair `B-34` closed, outside the pill family). `B-36` is the next one a night
    may take; `B-16` is the loudest and is a human's.
-4. **Phase 4 is CLOSED** (`B-TM1`, 2026-12-27): `docs/threat-model.md`, 27
-   threats each naming a control and a test, checked on every run. What it
-   left behind is **`B-37`** — `publicView()` is a whitelist and only one of
-   its six `SECRET_PATHS` has a claim that the value does not come back out,
-   `webhook.secret`, inside a test about something else. A Tuesday or a
-   Wednesday, and the sweep is the same shape as the pill one: read the
-   catalogue, assert both directions. The two open `high` rows are unchanged
-   and both are a human's: **`B-08`** (an expected-host configuration, and
-   § 5's first line) and **`A1`** (the Phase 2 gate).
+4. **Phase 4 is CLOSED** (`B-TM1`, 2026-12-27) and `B-37`, the row it left
+   behind, closed 2026-12-29 — so § 5 of the threat model is **nine lines, and
+   none of the nine is a nightly's alone any more.** What `B-37` settled is
+   `D32`: a whitelist is guarded by the direction it is blind in, so
+   `public-view-secrets.test.ts` subtracts the **47 leaves** the browser
+   receives against a declared list as well as planting a sentinel at every
+   `SECRET_PATHS` entry, and `AppConfig` having no optional field is what makes
+   a new setting fail `tsc` until somebody says where it may travel. It left
+   **`B-39`** behind in turn (the same three sections, handed out by reference:
+   mutating the view mutates the live pipeline — latent, a Thursday, and its
+   remedy wants measuring). The two open `high` rows are unchanged and both are
+   a human's: **`B-08`** (an expected-host configuration, and § 5's first line)
+   and **`A1`** (the Phase 2 gate). **`B-15` is now twenty-two nights
+   recommended and not taken**; 12-27 reclassified it from debt to a security
+   gap precisely to unblock it, and two Tuesdays have passed since — the next
+   night that opens this plan should either take it or write in the backlog that
+   it is not being done.
 5. **Phase 11, a Sunday — and it is a DECISION, not a night:** `B-20`, the
    maintenance npm. Three refreshes running (11-01, and 12-24's two halves)
    have used `npx npm@11.x` by hand because npm 10.9 both strips all 16 `libc`
