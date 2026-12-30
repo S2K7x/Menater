@@ -126,7 +126,7 @@ Runs every night (Wednesday and Tuesday are its dedicated themes).
 
 | Layer | Tooling | State |
 |---|---|---|
-| Unit / integration | vitest — console 2354 tests, VulnPipe 587 | ✅ |
+| Unit / integration | vitest — console 2425 tests, VulnPipe 587 | ✅ |
 | Contract against real Postgres | `MENATER_TEST_PG` in CI | ✅ |
 | Real-pipeline integration | `pipeline-to-case.test.ts`, `injection.test.ts` | ✅ |
 | QA + stress | `VulnPipe npm run qa`, the real-stack pass | ✅ (re-run before alpha) |
@@ -230,11 +230,15 @@ known vulnerabilities or broken versions justify a dependency change.
    mutating the view mutates the live pipeline — latent, a Thursday, and its
    remedy wants measuring). The two open `high` rows are unchanged and both are
    a human's: **`B-08`** (an expected-host configuration, and § 5's first line)
-   and **`A1`** (the Phase 2 gate). **`B-15` is now twenty-two nights
-   recommended and not taken**; 12-27 reclassified it from debt to a security
-   gap precisely to unblock it, and two Tuesdays have passed since — the next
-   night that opens this plan should either take it or write in the backlog that
-   it is not being done.
+   and **`A1`** (the Phase 2 gate). **`B-15` is answered**: 2026-12-30 took the second
+   branch this line offered and wrote in the backlog that the routine is not
+   doing it, after twenty-three nights. Its own detail already held the reason —
+   the relay's deadline is a policy NUMBER chosen against somebody's
+   repositories, because the fourth hanging shape is a legitimate quiet SSE
+   stream and `/estimate` clones and indexes a repository before writing a head
+   — so the row now reads `human: yes (the deadline number)` and says what
+   unblocks it in one sentence. **Nothing about the defect is disputed**; a
+   number, or *« bound the connect phase only »*, makes it one night's work.
 5. **Phase 11, a Sunday — and it is a DECISION, not a night:** `B-20`, the
    maintenance npm. Three refreshes running (11-01, and 12-24's two halves)
    have used `npx npm@11.x` by hand because npm 10.9 both strips all 16 `libc`
@@ -258,4 +262,13 @@ known vulnerabilities or broken versions justify a dependency change.
    On the bundle side the catalogue arc stays finished: the eager chunk is
    `react-dom` 39 % and `src/i18n/console.ts` 12.6 %, and `B-18` is the decision
    about where the third one is provided.
-7. **Phase 2:** waits on a human (model key + real alerts).
+7. **Phase 7, and the documents are now checked like the code:** `B-38` closed
+   2026-12-30 (`D33`). Every relative markdown link in the repository resolves
+   on every `npm test` — **180 documents, 241 link-shaped sites, 206 relative
+   links, 241 of 241 accounted for** — with `docs/archive/` excluded by name
+   because `NIGHTLY.md` freezes it, and the fifth 12-15 link, which lives there,
+   serving as the guard's control. Two Wednesday rows are left in that theme and
+   both are `low`: `B-04`'s type-import over-report and `B-05`'s unruled
+   declaration family. The instrument this does NOT provide is an index
+   subtraction — nothing says the 147th nightly entry has a row in its README.
+8. **Phase 2:** waits on a human (model key + real alerts).
