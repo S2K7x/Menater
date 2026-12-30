@@ -13,6 +13,13 @@ since 2026-08-18) and in `docs/archive/ROADMAP-detail.md`.
 ## [Unreleased]
 
 ### Added
+- B-38 — every relative markdown link in this repository is resolved on every
+  `npm test`: 180 documents, 241 link-shaped sites, 206 relative links, and a
+  failure that names the path the link actually points at rather than the path
+  it was written as. The corpus is walked rather than listed, `docs/archive/` is
+  excluded by name because `NIGHTLY.md` freezes it, and the one broken link
+  inside it is the guard's control.
+  ([2026-12-30](docs/nightly-log/2026-12-30.md))
 - S1.2 (part) — investigation notes on a case, server-side: `soc_case_note`,
   append-only (the application role is granted `SELECT, INSERT` and refused
   `UPDATE`, `DELETE` and `TRUNCATE`), read and written through

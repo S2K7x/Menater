@@ -17,6 +17,7 @@ they were — they are memory about live code, and rewriting them would lose it.
 
 | Night | Theme | Subject |
 |---|---|---|
+| [2026-12-30](2026-12-30.md) | Wednesday · Tests and QA | B-38 — nothing here resolved a markdown link, and the frozen archive's own broken one became the guard's control |
 | [2026-12-29](2026-12-29.md) | Tuesday · Security | B-37 — `publicView()` is a whitelist, so the sweep that reads the secret catalogue is blind exactly where the whitelist is |
 | [2026-12-28-2](2026-12-28-2.md) | Monday · Feature | S1.2 — an empty list of notes is a positive claim, and a read that did not happen must never make it |
 | [2026-12-28](2026-12-28.md) | Monday · Feature | S1.1 — a case has two states, and the one a human owns cannot be derived from the journal |
