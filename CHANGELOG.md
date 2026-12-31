@@ -49,6 +49,15 @@ since 2026-08-18) and in `docs/archive/ROADMAP-detail.md`.
   restores watch-only mode. ([2026-12-14](docs/nightly-log/2026-12-14.md))
 
 ### Fixed
+- B-39 — the settings view handed to the browser is a COPY. `publicView()`
+  returned three of its nine sections (`ingestion`, `console`, `inventory`) by
+  reference, so they were the cached configuration's own objects: writing into
+  the view changed what `getConfig()` answers — the object the engine and the
+  poller read — with no save, no file write and no cache invalidation. One
+  `structuredClone` around the whole returned literal, chosen after the three
+  candidates were measured, and a guard that walks every object in the view
+  rather than naming the three.
+  ([2026-12-31](docs/nightly-log/2026-12-31.md))
 - B-38 (part) — four links in `docs/architecture.md` resolved under `docs/`
   instead of the repository root, and one of them named a section
   `ROADMAP.md` has never had. The guard that would have caught them stays

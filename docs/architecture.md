@@ -1042,6 +1042,18 @@ field is filled in, and a filled-in field under a whole-travelling section then
 has to be declared or named as a secret. `SECRET_PATHS` is exported for the
 reason `DB_ENV` is: one table, two readers.
 
+**And the view is a COPY** (`D34`). Those three sections travelling whole used to
+mean they were the cached configuration's own objects, so writing into the view
+wrote into the live pipeline — the object the engine and the poller read — with
+no save and no cache invalidation. `publicView()` now returns
+`structuredClone` of the whole literal, which is a rule with nothing to
+remember: a new section is a copy by default. What a new section still owes is a
+declaration of its leaves, because that guard points the other way.
+`server/public-view-shared-objects.test.ts` walks every object in the view and
+requires it to share none with `getConfig()`, names the offenders by path, and
+asserts each whole-travelling section deep-equal to the configuration AND a
+different object — so a copy cannot be replaced by a smaller view.
+
 ### Two credential stores, and the one rule they do NOT share
 
 | Store | Holds | File |
