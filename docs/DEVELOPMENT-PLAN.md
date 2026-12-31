@@ -126,7 +126,7 @@ Runs every night (Wednesday and Tuesday are its dedicated themes).
 
 | Layer | Tooling | State |
 |---|---|---|
-| Unit / integration | vitest — console 2425 tests, VulnPipe 587 | ✅ |
+| Unit / integration | vitest — console 2433 tests, VulnPipe 587 | ✅ |
 | Contract against real Postgres | `MENATER_TEST_PG` in CI | ✅ |
 | Real-pipeline integration | `pipeline-to-case.test.ts`, `injection.test.ts` | ✅ |
 | QA + stress | `VulnPipe npm run qa`, the real-stack pass | ✅ (re-run before alpha) |
@@ -226,9 +226,20 @@ known vulnerabilities or broken versions justify a dependency change.
    receives against a declared list as well as planting a sentinel at every
    `SECRET_PATHS` entry, and `AppConfig` having no optional field is what makes
    a new setting fail `tsc` until somebody says where it may travel. It left
-   **`B-39`** behind in turn (the same three sections, handed out by reference:
-   mutating the view mutates the live pipeline — latent, a Thursday, and its
-   remedy wants measuring). The two open `high` rows are unchanged and both are
+   **`B-39`** behind in turn, and **`B-39` closed 2026-12-31** (`D34`): the view
+   is one `structuredClone` around the whole returned literal, so a new section
+   is a copy by default and there is no list of which ones need copying. The
+   three remedies that row left to a night were MEASURED rather than argued —
+   cloning only the three sections saves 0.005 ms of 0.186 at the inventory's
+   200-entry ceiling and brings the list back; a JSON round-trip costs 1.7x as
+   much there and drops `database.password`'s own `undefined` key; freezing the
+   cached configuration turns **196 tests in 26 files** red. That last
+   measurement left **`B-40`** behind in turn: `merge()` hands back BY REFERENCE
+   every section a patch does not name, so `saveConfig`'s clamps write through
+   the live configuration before the file is written, and a save whose write
+   FAILS normalises the sections it was not asked about (`refreshSeconds`
+   99999 → 3600, measured) while correctly dropping the one it was. Latent and
+   `low`, a Thursday, and its remedy wants the same measuring. The two open `high` rows are unchanged and both are
    a human's: **`B-08`** (an expected-host configuration, and § 5's first line)
    and **`A1`** (the Phase 2 gate). **`B-15` is answered**: 2026-12-30 took the second
    branch this line offered and wrote in the backlog that the routine is not
@@ -271,4 +282,26 @@ known vulnerabilities or broken versions justify a dependency change.
    both are `low`: `B-04`'s type-import over-report and `B-05`'s unruled
    declaration family. The instrument this does NOT provide is an index
    subtraction — nothing says the 147th nightly entry has a row in its README.
-8. **Phase 2:** waits on a human (model key + real alerts).
+8. **Phase 11, a Thursday — and what is wanted is a RULING, not a night:**
+   `B-11`, a wrong SHAPE reported as the model provider being unreachable, was
+   opened in full on 2026-12-31 because `med` makes it the theme's
+   highest-severity row not already marked for a human. The defect is not
+   disputed: `makeLlm` refuses an answer missing one of the five `requiredKeys`
+   by THROWING, so `03` lands on `fallback-api` and the run reports
+   `fallback_api_unavailable` — *« the model is unreachable or erroring »* —
+   about a provider that answered 200 in milliseconds. What stops a night is
+   that the branch is chosen by a **PORT and not by a reason**: `engine.ts`
+   flattens the error with `errorText(err)` and hands the error branch
+   `{ error: message }`, **a string and nothing else**. `NodeResult.port`
+   already exists, so a handler COULD return down the error port with a
+   classified output — but a returned port does not write
+   `soc_run_step.error`, does not mark the step `failed` and does not take the
+   `endStep(port)` path the Tracking tab reads, which is the engine's error
+   vocabulary and the thing every external call goes through. The third option,
+   classifying inside `fallbackApiUnavailable` by matching the message string,
+   is what `describePgError` and `describeFetchError` exist to refuse. **So the
+   row's `Human` column is wrong and nothing about the defect is** — the same
+   finding `B-15` got on 12-30, one row over. One sentence from a human (*« the
+   engine may carry a classified error on the error port »*, or *« mark it
+   `human: yes` »*) turns it into a night's work.
+9. **Phase 2:** waits on a human (model key + real alerts).
