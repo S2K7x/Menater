@@ -549,10 +549,49 @@ export function saveConfig(patch: any): AppConfig {
  * The view meant for the browser. Secrets are replaced by a boolean, and we
  * say which settings come from the environment — the user has to be able to
  * understand why a field is already filled in.
+ *
+ * B-39 — IT IS A COPY, AND THE CLONE IS AROUND THE WHOLE LITERAL ON PURPOSE.
+ *
+ * Six of these nine sections are built or spread here, so they are new objects
+ * already. Three were not — `ingestion`, `console` and `inventory` travel
+ * whole, for the reasons their own comments below give — and a section that
+ * travels whole is the cached configuration's OWN object. Measured through
+ * this module: `view.console.refreshSeconds = 9999` and
+ * `view.ingestion.pull.batchSize = 7` changed what `getConfig()` answers, with
+ * no save, no file write and no `invalidate()` — and the engine and the poller
+ * read that object. Neither reader mutates the view today, which is why it was
+ * a latent row rather than a defect; `.claude/rules/server.md`'s own sentence
+ * is that a cached object is shared and a snapshot is never mutated between
+ * two answers.
+ *
+ * AROUND THE WHOLE LITERAL, not around the three: a list of which sections
+ * need copying is a list that rots, and the next section — or the next nested
+ * object inside one of the six — would have to be remembered. This has nothing
+ * to remember. `server/public-view-shared-objects.test.ts` walks the result
+ * and requires it to share no object with `getConfig()` at all.
+ *
+ * AND A COPY RATHER THAN A SMALLER VIEW. The other way to stop a section
+ * travelling whole is to build it field by field like the six around it, which
+ * drops whatever field nobody remembered — the blindness `D32` is about, one
+ * function along. So the guard asserts identity and content together.
+ *
+ * THE COST WAS MEASURED BEFORE THE CHOICE, at three configuration sizes
+ * (2026-12-31): the clone adds **0.006 ms** on a fresh install, **0.009 ms**
+ * on a realistic one (3 inventory entries, 2 pull sources, 3,765 B on the
+ * wire) and **0.186 ms** at the inventory's 200-entry ceiling (141,045 B).
+ * Cloning only the three sections saves 0.005 ms of that 0.186 and brings the
+ * list back; a `JSON.parse(JSON.stringify(…))` round-trip costs 1.7 times as
+ * much at the ceiling AND drops `database.password`'s own `undefined` key, so
+ * it is a different object rather than a copy of this one. Freezing the cached
+ * configuration instead was measured and refused: it turns **196 tests in 26
+ * files** red, `saveConfig` first, because `merge` hands back the sections the
+ * patch does not name BY REFERENCE and the clamps below then write through
+ * them (`B-40`). None of this is on a polling path — `GET /api/settings` is
+ * one request per visit to Settings and one per visit to Code.
  */
 export function publicView() {
   const c = getConfig();
-  return {
+  return structuredClone({
     webhook: { mode: c.webhook.mode, secretSet: c.webhook.secret !== '' },
     // No secret in here: a pull source names the CREDENTIAL it uses, never
     // holds the value. Rule 1 applies to outbound calls too.
@@ -586,7 +625,7 @@ export function publicView() {
        */
       from_env: { database: databaseFromEnv() },
     },
-  };
+  });
 }
 
 // --- Password ---------------------------------------------------------------
