@@ -119,6 +119,20 @@ since 2026-08-18) and in `docs/archive/ROADMAP-detail.md`.
   ([2026-12-17](docs/nightly-log/2026-12-17.md))
 
 ### Performance
+- B-41 — the case builder keeps the last matching step in a variable instead of
+  collecting every match into an array to read one element of it. `outputOf` is
+  asked **2,900 times per rebuild** at the documented 500-run ceiling, and each
+  call allocated a `StepRecord[]`, so a rebuild appended once per answer FOUND
+  rather than once per row emitted: **3,500 appends → 1,700** at the ceiling and
+  **840 → 408** at the default window, `buildCases` **1.249 → 1.172 ms** and
+  **0.369 → 0.341 ms** (median of fourteen interleaved pairs in both directions),
+  the built window byte-identical at four shapes and the console bundle
+  unchanged. Measured, not argued: a per-run index from node id to steps is
+  **1.6x slower** than the scan it replaces at 8.2 steps per run, and the six
+  `filter().length` passes over the chain list are worth nothing at a hundred
+  chains. Six claims added, driven through the real pipeline, covering four
+  branches of that function that no test reached.
+  ([2027-01-01](docs/nightly-log/2027-01-01.md))
 - B-33 — the execution window's sort reads its two keys once per run instead of
   once per comparison. `buildCases` parsed both operands of every comparison and
   then recomputed each run's duration three times, so what a rebuild cost was a

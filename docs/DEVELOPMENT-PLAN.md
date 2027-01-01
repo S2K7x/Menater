@@ -260,19 +260,38 @@ known vulnerabilities or broken versions justify a dependency change.
    package was vulnerable anyway »*, so a scheduled audit that opens an issue
    rather than reddening a suite is the shape that would satisfy both of that
    decision's grounds.
-6. **Phase 11, a Friday — the read path is now measured and attributed:**
-   `B-33` is closed. The window's sort read its two keys inside the comparator,
-   so a rebuild cost what the window's DISORDER cost rather than what its size
-   cost — `Date.parse` per rebuild **9,416 → 1,700** at the 500-run ceiling and
-   `buildCases` **1.751 → 0.981 ms**, output byte-identical (2026-12-25-4). What
-   is left in that function is attributed: the term that grows with `raw_log` is
-   `tagAttack`, i.e. `B-06`, whose only lever changes what is DETECTED and is a
-   human's; the two parse sites still inside it are 200 + 500 at the ceiling and
-   need a wire-type change or extra bookkeeping. The next unexamined term is the
-   `recentRuns` `SELECT *` half that `docs/traps.md` leaves open and measured.
-   On the bundle side the catalogue arc stays finished: the eager chunk is
-   `react-dom` 39 % and `src/i18n/console.ts` 12.6 %, and `B-18` is the decision
-   about where the third one is provided.
+6. **Phase 11, a Friday — the read path's allocation is now measured too, and
+   two remedies were measured and refused.** `B-41` is closed: `outputOf`, the
+   net under `NODE_CONTRACT` and the thing every field on the case card comes
+   through, collected a node's matching steps into an array in order to read
+   `matching[matching.length - 1]` — **2,900 calls per rebuild** at the 500-run
+   ceiling, so a rebuild appended once per ANSWER FOUND rather than once per row
+   emitted. **Appends 3,500 → 1,700** at the ceiling and **840 → 408** at the
+   default window, `buildCases` **1.249 → 1.172 ms** (14/14 interleaved pairs),
+   output byte-identical. What a next Friday must not redo is in the row and in
+   two trap rows: a per-run **index** from node id to steps is **1.6x slower**
+   than the scan it replaces at 8.2 steps per run, the six `filter().length`
+   passes over the chain list are **worth nothing** at a hundred chains, and
+   V8's **sampling heap profiler** cannot attribute this read path at all — it
+   reports 0.3–1.4 kB per rebuild for a rebuild producing 543 kB of JSON and
+   names only builtins. `B-33` before it is closed the same way. **What is left
+   in `buildCases` is attributed**: `tagAttack` 11.3 % grows with `raw_log` and
+   is `B-06`, a human's; the chain loop's 12.2 % is the 500 parses that need a
+   wire-type change; the rest is the loop itself. **And the lead this line used
+   to carry is retired**: *« the `recentRuns` `SELECT *` half »* was closed
+   before it was written down as open — `COLS_WITHOUT_INPUT` is in
+   `pg-store.ts`, and the trap row immediately after the one that sentence reads
+   IS the night that closed it. **The next unexamined thing on this axis is the
+   WIRE, measured 2027-01-01 and not taken**: the polled snapshot is 543,361
+   characters at the ceiling, `trace` is **46 %** of it (`executions` 24.5 %,
+   `chains` 21.4 %, of which `chains[].steps` is 17.3 % of the whole body and
+   re-describes the 500 runs `executions` already carries), and exactly one of
+   the ten screens reads it — but `respond.ts`'s own `BROTLI_QUALITY` header
+   calls that duplication *« structural rather than a duplicate anybody can
+   delete »*, and splitting the trace off the snapshot is a route, a second cache
+   and a screen change, i.e. a feature. On the bundle side the catalogue arc
+   stays finished: the eager chunk is `react-dom` 39 % and `src/i18n/console.ts`
+   12.6 %, and `B-18` is the decision about where the third one is provided.
 7. **Phase 7, and the documents are now checked like the code:** `B-38` closed
    2026-12-30 (`D33`). Every relative markdown link in the repository resolves
    on every `npm test` — **180 documents, 241 link-shaped sites, 206 relative

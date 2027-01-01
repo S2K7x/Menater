@@ -17,6 +17,7 @@ they were — they are memory about live code, and rewriting them would lose it.
 
 | Night | Theme | Subject |
 |---|---|---|
+| [2027-01-01](2027-01-01.md) | Friday · Performance and cost | B-41 — the reader collected a node's matching steps into an array to read one element of it, and the obvious index is slower than the scan |
 | [2026-12-31](2026-12-31.md) | Thursday · Bugs and debt | B-39 — the view a function calls a view was the live configuration, and the walk that says so needed a control |
 | [2026-12-30](2026-12-30.md) | Wednesday · Tests and QA | B-38 — nothing here resolved a markdown link, and the frozen archive's own broken one became the guard's control |
 | [2026-12-29](2026-12-29.md) | Tuesday · Security | B-37 — `publicView()` is a whitelist, so the sweep that reads the secret catalogue is blind exactly where the whitelist is |

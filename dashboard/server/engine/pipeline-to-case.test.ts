@@ -35,7 +35,8 @@ import { PIPELINE_WORKFLOWS } from './workflows/pipeline.ts';
 import { ROUTING_WORKFLOWS } from './workflows/routing.ts';
 import { buildCases, replayPayload, CASE_INPUTS, CASE_OUTPUTS } from './cases.ts';
 import { computeMetrics } from '../snapshot.ts';
-import { DEFAULT_LOCALE } from '../i18n.ts';
+import { DEFAULT_LOCALE, messages } from '../i18n.ts';
+import { OUTPUT_NOT_READ } from './types.ts';
 import type { RunRecord, StepRecord } from './types.ts';
 
 const NOW = new Date('2026-09-04T10:00:00.000Z');
@@ -1015,5 +1016,236 @@ describe('the work one rebuild of the window does on its timestamps', () => {
     // the three loops above while measuring nothing.
     expect(built.trace.executions.filter((e) => (e.duration_ms ?? 0) > 0).length)
       .toBeGreaterThanOrEqual(runs.length);
+  });
+});
+
+/**
+ * ============================================================================
+ * WHAT THE READER DOES TO ANSWER « WHAT DID THIS NODE PRODUCE »
+ * ============================================================================
+ *
+ * `outputOf` is the net under `NODE_CONTRACT`: every field the case card and
+ * the Tracking tab show comes through it, and its own header states a rule —
+ * *« LAST entry wins: a node the engine re-ran … is described by what it
+ * finally produced, not by its first stumble »*. Measured before these claims
+ * existed, **four mutations of that function survived the whole suite**: the
+ * rule reversed to first-wins, the loud refusal of an unfetched output moved
+ * so that only the last row is checked, `undefined` counted as an output, and
+ * a non-object output read as a record. Nothing asserted any of the four.
+ *
+ * TWO ROWS FOR ONE NODE ARE A SHAPE ONLY A RETRY CAN PRODUCE, which is the
+ * first claim below and the reason these fixtures are built rather than
+ * driven: `soc_run_step`'s key is `(run_id, node_id, attempt)`, `beginStep` is
+ * `ON CONFLICT DO NOTHING`, and `engine.ts` writes `attempt = 1` and nothing
+ * else — a replayed `pure` or `read` step UPDATES its own row rather than
+ * adding one. So the rule is pre-positioned for `B-ENG1`, the open row that
+ * would give the engine a real retry, and it is asserted here against the
+ * journal shape that row would create, on top of a window the real pipeline
+ * produced.
+ */
+describe('the reader asking a run\'s steps what a node produced', () => {
+  /**
+   * One real alert, with `nodeId`'s row answered a SECOND time.
+   *
+   * The appended row is the first one with `attempt: 2` and another output,
+   * i.e. exactly what a second attempt writes — not an invented record.
+   */
+  async function replayed(
+    nodeId: string,
+    second: unknown,
+    first?: (held: StepRecord) => unknown,
+    opts: Parameters<typeof assemble>[0] = {},
+  ) {
+    const { engine, store } = assemble(opts);
+    await engine.start('01-ingestion', { ...ALERT, source: 'generic' }, ALERT.alert_id);
+    const runs: RunRecord[] = await store.recentRuns({ limit: 200, inputOf: CASE_INPUTS });
+    const steps: Map<string, StepRecord[]> = await store.stepsOfMany(
+      runs.map((r) => r.id), { outputsOf: CASE_OUTPUTS },
+    );
+    const owner = runs.find((r) => (steps.get(r.id) ?? []).some((s) => s.nodeId === nodeId))!;
+    const held = steps.get(owner.id)!;
+    const original = held.find((s) => s.nodeId === nodeId)!;
+    if (first) original.output = first(original);
+    held.push({ ...original, attempt: 2, output: second });
+    return { runs, steps };
+  }
+
+  const noteOf = (runs: RunRecord[], steps: Map<string, StepRecord[]>, workflow: string) => {
+    const built = buildCases(runs, steps, { limit: 200, locale: DEFAULT_LOCALE, now: () => NOW });
+    return built.cases[0].stages.find((s) => s.workflow === workflow)!.note;
+  };
+
+  it('is asked about ONE row per node, because that is all the engine writes', async () => {
+    const { engine, store } = assemble();
+    await engine.start('01-ingestion', { ...ALERT, source: 'generic' }, ALERT.alert_id);
+    const runs: RunRecord[] = await store.recentRuns({ limit: 200, inputOf: CASE_INPUTS });
+    const steps: Map<string, StepRecord[]> = await store.stepsOfMany(
+      runs.map((r) => r.id), { outputsOf: CASE_OUTPUTS },
+    );
+
+    let examined = 0;
+    for (const [runId, held] of steps) {
+      const seen = new Set<string>();
+      for (const s of held) {
+        examined += 1;
+        // The primary key, re-derived from the journal instead of read off the
+        // schema: one row per (run, node, attempt), and one attempt.
+        expect(s.attempt).toBe(1);
+        expect(seen.has(`${runId}|${s.nodeId}`)).toBe(false);
+        seen.add(`${runId}|${s.nodeId}`);
+      }
+    }
+    // The floor: a window with no steps in it satisfies every loop above.
+    expect(examined).toBeGreaterThanOrEqual(40);
+  });
+
+  it('describes a node by what it FINALLY produced, in both directions', async () => {
+    // A validation that failed and was then re-run successfully. First-wins
+    // leaves the card saying the alert was REFUSED by a pipeline that accepted
+    // it — and `01-Ingestion`'s note is the only place that reason appears.
+    const recovered = await replayed(
+      'validate',
+      { validation_ok: true, errors: [] },
+      () => ({ validation_ok: false, errors: ['forced: the first attempt'] }),
+    );
+    expect(noteOf(recovered.runs, recovered.steps, '01-Ingestion'))
+      .toBe(messages(DEFAULT_LOCALE).stages.received);
+
+    // And the other way round, because a rule asserted in one direction is
+    // satisfied by a reader that always answers that direction: a validation
+    // that PASSED and then failed must not read as accepted.
+    const regressed = await replayed('validate', { validation_ok: false, errors: ['forced: the second attempt'] });
+    expect(noteOf(regressed.runs, regressed.steps, '01-Ingestion'))
+      .toBe(messages(DEFAULT_LOCALE).stages.rejected('forced: the second attempt'));
+  });
+
+  it('refuses an output the window did not fetch wherever the row sits', async () => {
+    // The undeclared output is on the FIRST of the two rows, with a perfectly
+    // good one behind it. A refusal that only looks at the row it is about to
+    // read answers normally here — and the whole point of that refusal is that
+    // `OUTPUT_NOT_READ` must never be read as "this node produced nothing",
+    // which would report every chain broken over healthy runs.
+    const { runs, steps } = await replayed(
+      'validate', { validation_ok: true, errors: [] }, () => OUTPUT_NOT_READ,
+    );
+    expect(() => buildCases(runs, steps, { limit: 200, locale: DEFAULT_LOCALE, now: () => NOW }))
+      // The message names the fix, not the symptom.
+      .toThrow(/the output of "validate" was not fetched/);
+  });
+
+  it('does not read an output that is not an object as one', async () => {
+    // `rec()` is `v ?? {}`, so a non-object output read as a record is TRUTHY
+    // and every `if (out)` above it becomes true. `respond-500` is the branch
+    // where that decides a sentence: its mere presence is what makes the door
+    // report *« the deduplication store is unavailable »*, on the case card
+    // and as the chain's `terminal_reason`. So a string there would have the
+    // console announce an outage of a store that answered.
+    //
+    // Driven on the dedup-down door, because that is the only run in which
+    // `respond-500` exists at all.
+    const { runs, steps } = await replayed(
+      'respond-500', 'down', () => 'down', { dedupDown: true },
+    );
+    const built = buildCases(runs, steps, { limit: 200, locale: DEFAULT_LOCALE, now: () => NOW });
+    expect(built.cases[0].stages.find((st) => st.workflow === '01-Ingestion')!.note)
+      .toBe(messages(DEFAULT_LOCALE).stages.received);
+    expect(built.trace.chains[0].terminal_reason).toBeNull();
+  });
+
+  it('does not read an absent output as one', async () => {
+    // `undefined` is not `null` here: the memory store keeps whatever a
+    // handler handed it, while `PgRunStore` writes `null` for the same thing,
+    // so it is a shape only one of the two can hold — and counted as an output
+    // it WINS the last-wins rule and erases the row that really carries one.
+    //
+    // Read on `assemble`, because that is where the difference is a sentence
+    // an operator acts on: `enrichment_meta.degraded` is what makes the
+    // enrichment stage say *« incomplete intelligence »*, and a reader that
+    // takes the absent row answers `null`, `rec(null)` is `{}`, and `{}` is not
+    // degraded. Three sources failed and the card would stop saying so, which
+    // is this repository's *unread is not empty* on the one stage whose whole
+    // job is to report what did not answer.
+    const { runs, steps } = await replayed('assemble', undefined);
+
+    // THE FIXTURE IS ASSERTED, because the claim is about one value in it: a
+    // second row carrying a real output instead of an absent one leaves this
+    // test green while testing nothing, which is a surviving mutation that
+    // means the claim stopped exercising its rule.
+    const rows = [...steps.values()].flat().filter((st) => st.nodeId === 'assemble');
+    expect(rows).toHaveLength(2);
+    expect(rows[1].attempt).toBe(2);
+    expect('output' in rows[1] && rows[1].output === undefined).toBe(true);
+
+    const sg = messages(DEFAULT_LOCALE).stages;
+    expect(noteOf(runs, steps, '02-Enrichment')).toBe(sg.sources(sg.noneLabel, true));
+  });
+});
+
+/** Every `Array.prototype.push` one rebuild performs, counted. */
+function pushesForOneRebuild(runs: RunRecord[], steps: Map<string, StepRecord[]>): number {
+  // Counted by hand rather than with `vi.spyOn`: a spy on `push` records its
+  // arguments, and recording them is itself an append.
+  const real = Array.prototype.push;
+  let calls = 0;
+  (Array.prototype as unknown as { push: unknown }).push = function push(
+    this: unknown[], ...items: unknown[]
+  ) {
+    calls += 1;
+    return real.apply(this, items);
+  };
+  try {
+    buildCases(runs, steps, { limit: 500, locale: DEFAULT_LOCALE, now: () => NOW });
+  } finally {
+    (Array.prototype as unknown as { push: unknown }).push = real;
+  }
+  return calls;
+}
+
+/** The same window with every DECLARED output emptied: every answer is `null`. */
+function answersEmptied(steps: Map<string, StepRecord[]>): Map<string, StepRecord[]> {
+  const out = new Map<string, StepRecord[]>();
+  for (const [id, held] of steps) {
+    out.set(id, held.map((s) => (CASE_OUTPUTS.has(s.nodeId) ? { ...s, output: null } : s)));
+  }
+  return out;
+}
+
+describe('the work one rebuild does to answer those questions', () => {
+  it('appends nothing in order to answer: the count does not move when the answers do', async () => {
+    const { runs, steps } = await seedWindow(40);
+
+    // The floor: a window too small to read is not a measurement.
+    expect(runs.length).toBeGreaterThanOrEqual(150);
+
+    const emptied = answersEmptied(steps);
+
+    // THE FLOOR ON THE OTHER HALF OF THE COMPARISON. `answersEmptied` returning
+    // the window unchanged would make the claim below trivially true — the
+    // same number compared with itself — so what it removed is counted, in
+    // both directions, before either count is taken.
+    const answered = (held: Map<string, StepRecord[]>) => [...held.values()]
+      .flat()
+      .filter((st) => CASE_OUTPUTS.has(st.nodeId) && st.output !== null).length;
+    expect(answered(steps)).toBeGreaterThanOrEqual(runs.length);
+    expect(answered(emptied)).toBe(0);
+
+    const asRun = pushesForOneRebuild(runs, steps);
+    const withNoAnswers = pushesForOneRebuild(runs, emptied);
+
+    // AND A FLOOR ON THE COUNTER ITSELF: every run appends its own execution
+    // row, so a counter reporting nothing — a patch on the wrong object, a
+    // rebuild that threw and was swallowed — fails here rather than passing
+    // the claim below vacuously.
+    expect(asRun).toBeGreaterThanOrEqual(runs.length);
+
+    // THE CLAIM A BUDGET CANNOT SATISFY. A reader that collects a node's
+    // matching steps into an array in order to read one element of it pays per
+    // ANSWER FOUND, so emptying every answer changes the count — measured
+    // 3,500 against 1,700 at the 500-run ceiling, and 840 against 408 at the
+    // default window. A reader that keeps the last match in a variable pays
+    // per row EMITTED, which is a property of the window and not of what is in
+    // it, so the two are equal.
+    expect(`${withNoAnswers} appends with every answer emptied (${asRun} as the window really is)`)
+      .toBe(`${asRun} appends with every answer emptied (${asRun} as the window really is)`);
   });
 });
