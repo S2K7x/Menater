@@ -267,7 +267,7 @@ function outputOf(steps: StepRecord[], nodeId: string): Record<string, unknown> 
   // LAST entry wins: a node the engine re-ran — a `pure` or `read` step whose
   // process died mid-way and was replayed on resume — is described by what it
   // finally produced, not by its first stumble. Not by a retry: there is none.
-  const matching: StepRecord[] = [];
+  let last: StepRecord | null = null;
   for (const s of steps) {
     if (s.nodeId !== nodeId) continue;
     // A READ THIS FILE DID NOT DECLARE FAILS LOUDLY, HERE AND NOW.
@@ -284,10 +284,9 @@ function outputOf(steps: StepRecord[], nodeId: string): Record<string, unknown> 
         + 'the case builder reads it, so NODE_CONTRACT must declare it',
       );
     }
-    if (s.output !== null && s.output !== undefined) matching.push(s);
+    if (s.output !== null && s.output !== undefined) last = s;
   }
-  if (matching.length === 0) return null;
-  const last = matching[matching.length - 1];
+  if (last === null) return null;
   return typeof last.output === 'object' ? rec(last.output) : null;
 }
 
