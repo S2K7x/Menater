@@ -326,6 +326,30 @@ function AlertQueueImpl({
                     >
                       {q.states[c.state]}
                     </span>
+                    {/*
+                      S1.1 — the HUMAN's claim, under the pipeline's state, in
+                      the column that already answers "is this mine to do".
+
+                      ONLY A CLAIM IS PRINTED, and that is the decision rather
+                      than an omission (`D35`). `triage === null` means nothing
+                      answered, which is a fact about the whole screen and not
+                      about this row — the Health block carries its sentence
+                      already — and `open` is the table's resting state, so a
+                      word saying so on forty rows names nothing and pushes the
+                      one row that IS taken back into the noise. What a
+                      scanning analyst needs here is the exception.
+
+                      The word comes from the card's own catalogue, so the
+                      queue and the card cannot drift into two spellings of one
+                      status.
+                    */}
+                    {c.triage && c.triage.status !== 'open' ? (
+                      <div className="soc-cell-claim">
+                        <span className="soc-claim" title={q.claimTitle}>
+                          {dict.caseHuman.statuses[c.triage.status]}
+                        </span>
+                      </div>
+                    ) : null}
                   </td>
                   <td data-label={q.columns.alert} className="soc-col-alert">
                     <div className="soc-row-rule">

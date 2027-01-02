@@ -10,9 +10,9 @@ import { consoleDictionary } from '../i18n/console.ts';
 import { getCurrentLocale } from '../i18n/context.tsx';
 import type { Locale } from '../i18n/dictionary.ts';
 import type {
-  AlertCase, AuthStatus, ConsoleSnapshot, Diagnostics, ReplayResult,
+  AlertCase, AuthStatus, CaseNote, CaseTriage, ConsoleSnapshot, Diagnostics, ReplayResult,
   CredentialsPayload, IngestSourcesPayload, RuleProblem, RuleTemplate, RuleTestResult,
-  SettingsPayload, TestResult, TuningRule,
+  SettingsPayload, TestResult, TriageStatus, TuningRule,
 } from './types.ts';
 import type {
   IntelProvidersPayload, IntelResult, ObservableKind,
@@ -236,6 +236,41 @@ export interface ChainReport {
 export const api = {
   snapshot: (force = false) => call<ConsoleSnapshot>(withLocale(`/api/snapshot${force ? '?force=1' : ''}`)),
   case: (id: string) => call<AlertCase>(withLocale(`/api/cases/${encodeURIComponent(id)}`)),
+  /**
+   * S1.1 — the triage status a human puts on a case.
+   *
+   * `status` is the only field sent. The server mints `changed_by` itself
+   * (`D13`), and a client able to author it would be writing an
+   * authentication that never happened — the route reads no `by` field at all,
+   * so adding one here would be a silent no-op that looked like a feature.
+   */
+  setTriage: (id: string, status: TriageStatus) =>
+    call<{ alert_id: string; triage: CaseTriage }>(
+      withLocale(`/api/cases/${encodeURIComponent(id)}/triage`),
+      { method: 'POST', body: JSON.stringify({ status }) },
+    ),
+  /**
+   * S1.2 — the investigation notes on one case.
+   *
+   * NOT on the snapshot, and that is the route's own reason rather than this
+   * file's: the number of notes on a case is unbounded and the snapshot is
+   * cached for fifteen seconds, so a note written now has to be readable now.
+   *
+   * A 200 here is the ONLY thing that licenses "nobody has worked on this
+   * case". Every other state — no database, a table the read could not reach —
+   * is a named 503, which `call()` turns into an `ApiError` carrying the
+   * server's sentence. A caller that answers it with an empty list rebuilds
+   * the defect `D31` exists to refuse.
+   */
+  caseNotes: (id: string) =>
+    call<{ alert_id: string; notes: CaseNote[] }>(
+      withLocale(`/api/cases/${encodeURIComponent(id)}/notes`),
+    ),
+  addCaseNote: (id: string, body: string) =>
+    call<{ alert_id: string; note: CaseNote }>(
+      withLocale(`/api/cases/${encodeURIComponent(id)}/notes`),
+      { method: 'POST', body: JSON.stringify({ body }) },
+    ),
   resume: (executionId: string, payload: { decision: 'approve' | 'reject'; approver: string; reason: string }) =>
     call<ResumeResult>(`/api/approvals/${encodeURIComponent(executionId)}/resume`, {
       method: 'POST',
