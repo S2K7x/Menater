@@ -120,6 +120,38 @@ const BACKENDS = [
     prefix: '/api/vulnpipe/',
     why: 'VulnPipe is a separate service on its own port, and this run does not start it',
   },
+  {
+    // S1.2. The incident card reads the investigation notes when it mounts,
+    // and the fold step below reaches a card: clicking a `<summary>` inside a
+    // row of the Alerts tab selects the case under it.
+    //
+    // `soc_case_note` is a table in the same absent Postgres as the tuning
+    // rules, so this 503 has the identical cause, and the route answers it
+    // BEFORE it looks the case up — which is why a made-up identifier is a
+    // sound probe. An EMPTY list of notes is a positive claim about a case
+    // (`D31`), so a read that cannot happen must refuse rather than answer
+    // `[]`, and that refusal arriving in a browser is the console working.
+    //
+    // The prefix is wider than the sub-resource because `allowance` matches on
+    // `startsWith` and the identifier sits in the middle. What it lets through
+    // beyond this route is a 503 on `GET /api/cases/:id`, which that route
+    // cannot produce: it reads the cached snapshot, which falls back to the
+    // sample set rather than failing, and answers 200 or 404.
+    name: 'the investigation notes (PostgreSQL)',
+    // RESOLVED AGAINST THE RUNNING SERVER, because this route looks the
+    // identifier up BEFORE it reads the table: a made-up id is a 404 about a
+    // case nobody sent, which would earn an allowance for the wrong status
+    // and leave the real refusal unallowed. The first case of the window is
+    // the one the browser itself opens.
+    probe: async (base: string) => {
+      const res = await fetch(`${base}/api/snapshot`);
+      const body = (await res.json()) as { cases?: Array<{ alert_id?: string }> };
+      const id = body.cases?.[0]?.alert_id;
+      return id ? `/api/cases/${encodeURIComponent(id)}/notes` : null;
+    },
+    prefix: '/api/cases/',
+    why: 'the notes are rows in Postgres, and a read that did not happen must not answer an empty list',
+  },
 ] as const;
 
 const failures: string[] = [];
@@ -261,16 +293,25 @@ async function main(): Promise<void> {
      * ------------------------------------------------------------------ */
     const allowed = new Map<string, number>();
     for (const backend of BACKENDS) {
-      const res = await fetch(`${base}${backend.probe}`);
+      // A probe may have to be RESOLVED first — see the notes entry. A
+      // resolver that cannot name a path refuses the run rather than skipping
+      // the backend: an allowance nobody earned and an allowance nobody
+      // needed look identical from here, and this harness exists to tell
+      // those apart.
+      const path = typeof backend.probe === 'string' ? backend.probe : await backend.probe(base);
+      if (path === null) {
+        refuse(`${backend.name}: the probe could not be resolved, so no allowance was measured`);
+      }
+      const res = await fetch(`${base}${path}`);
       if (res.status >= 400) {
         allowed.set(backend.prefix, res.status);
         console.log(
-          `[smoke] backend  ${backend.name}: ${res.status} on ${backend.probe}`
+          `[smoke] backend  ${backend.name}: ${res.status} on ${path}`
           + ` — ${res.status} under ${backend.prefix} is allowed (${backend.why})`,
         );
       } else {
         console.log(
-          `[smoke] backend  ${backend.name}: ${res.status} on ${backend.probe}`
+          `[smoke] backend  ${backend.name}: ${res.status} on ${path}`
           + ' — it answers, so nothing under its routes may fail',
         );
       }
@@ -423,6 +464,44 @@ async function main(): Promise<void> {
           // folds legitimately close again. What is asserted is therefore the
           // state that was REACHED, with the count reported: an honest
           // "17 of 17 open" or "6 of 7".
+          //
+          // THE COUNT IS TAKEN ONCE THE SCREEN HAS STOPPED MOVING, and
+          // `inflight > 0` above is not that test. It answers *is a request
+          // open right now*, and zero is also what it reads in the gap
+          // between the document's own load and the fetches the screen then
+          // makes — so a screen whose sections are rendered FROM a catalogue
+          // it asks for can be counted before it has asked. Settings is that
+          // screen: measured here with **1 disclosure instead of 5**, the
+          // other four belonging to sections that do not exist until their
+          // read answers.
+          //
+          // It is a race this harness has always had and nothing had tripped:
+          // the same build answered 124 on nine consecutive runs. What tripped
+          // it was six kilobytes of eager chunk — S1.2's notes panel — moving
+          // the mount a few milliseconds. A floor that a byte count can
+          // redden is not measuring the console.
+          //
+          // So the wait is for QUIET that lasts, and for the measured thing to
+          // be unchanged across it: six consecutive polls (300 ms) with no
+          // request open and the same number of disclosures. A fetch starting
+          // inside that window resets it, which is the half `inflight > 0`
+          // alone cannot do; the unchanged count is what catches a render
+          // arriving after the last response. Still counting WORK and never
+          // milliseconds (`.claude/rules/tests.md`) — the poll interval is the
+          // one above, and what is asserted is the number of quiet polls.
+          const QUIET_POLLS = 6;
+          let quiet = 0;
+          let last = -1;
+          for (let spin = 0; spin < 400 && quiet < QUIET_POLLS; spin++) {
+            const n = await page.evaluate(() => document.querySelectorAll('details').length);
+            quiet = inflight === 0 && n === last ? quiet + 1 : 0;
+            last = n;
+            if (quiet < QUIET_POLLS) await new Promise((ok) => setTimeout(ok, 50));
+          }
+          if (quiet < QUIET_POLLS) {
+            fail(where, `the screen never went quiet (last read ${last} disclosures, ${inflight} open)`);
+          }
+
           const folds = await page.evaluate(() => {
             const all = Array.from(document.querySelectorAll('details'));
             let clicked = 0;

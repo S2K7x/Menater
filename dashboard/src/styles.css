@@ -717,6 +717,13 @@ code { font-family: var(--mono); }
   margin: 0; font-family: var(--mono); font-size: 0.66rem;
   letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
 }
+/* The exact moment keeps its own spelling. `text-transform` REWRITES what it
+   is given, and a locale's month abbreviation is not all capitals — the same
+   trap `PASTE INTO /VAR/OSSEC/ETC/OSSEC.CONF` paid for, on a value a reader
+   compares against a log. Named with its parent, because a bare modifier
+   class is (0,1,0) and `.soc-note-meta` is (0,1,0) too: the later rule would
+   win by source order alone, which is not a thing to rely on. */
+.soc-note-meta .soc-note-at { text-transform: none; }
 
 .soc-field { display: block; margin-bottom: 12px; }
 .soc-field span {
@@ -748,6 +755,26 @@ code { font-family: var(--mono); }
   display: inline-flex; align-items: center; gap: 10px; text-decoration: none;
 }
 .soc-secondary:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+/* The CHOSEN member of a segmented control — S1.1's status picker.
+
+   NOT `.soc-primary`, and not `.soc-chip[aria-pressed]` either, which are the
+   two shapes already in this sheet. `.soc-primary` fills with `--accent`, and
+   rule 4 reserves the accent for SOMETHING WAITING ON A HUMAN: on a card whose
+   approval panel is bordered in it, a solid accent block that is only "this is
+   the current status" says the case wants you when it does not — plainly
+   visible on the rendered screen, where it was the loudest thing in the
+   column. `.soc-chip[aria-pressed]` paints the accent as TEXT, which is `B-16`
+   (1.87 : 1 on the active tab label, punk and dark) and would add readings to
+   a defect that is open and a human's.
+
+   So the chosen member is a FILL and no colour claim at all: `--fg` on
+   `--surface-2`, measured 6.45 : 1 at worst over the six palettes. The state
+   it marks is not carried by this rule alone — `aria-pressed` carries it to
+   assistive technology and the panel PRINTS the status as a value one element
+   above, which is what keeps WCAG 1.4.1 satisfied without a second colour. */
+.soc-secondary[aria-pressed='true'] {
+  background: var(--surface-2); border-color: var(--line-strong); color: var(--fg);
+}
 .soc-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* A rejection does not take red: it is not a security verdict, it is a

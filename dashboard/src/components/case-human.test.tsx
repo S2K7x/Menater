@@ -36,6 +36,9 @@
  * an empty list either.
  */
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
@@ -405,6 +408,88 @@ describe('the notes panel', () => {
     expect(screen.getByText(/the on-call engineer/)).toBeTruthy();
     expect(screen.getByText(/Second look/)).toBeTruthy();
     expect(screen.getByText(H.notesCount(2))).toBeTruthy();
+  });
+});
+
+/* ==========================================================================
+ * 3b. Three things only the RENDERED screen said
+ *
+ * Every claim in this block was written after looking at the built card in
+ * Chromium, and none of them could have come from reading the component.
+ * `CLARITY.md` § 7 is the rule: reading components does not find these.
+ * ========================================================================== */
+
+describe('what the screen said that the source did not', () => {
+  it('never paints the status picker in the accent, which means something WAITS on you', async () => {
+    // Measured on the rendered card: the chosen status was a `soc-primary`,
+    // i.e. a SOLID `--accent` block, on a card whose approval panel is
+    // bordered in the same token — and it was the loudest thing in the
+    // column, on a case that wanted nothing from anybody. `styles.css` rule 4
+    // reserves the accent for something waiting on a human.
+    stub();
+    const { container } = render(
+      <CaseHuman alertCase={kase({ triage: triage({ status: 'in_progress' }) })} />,
+    );
+    await mounted();
+    const buttons = [...container.querySelectorAll('.soc-claim-set button')];
+    expect(buttons.length).toBeGreaterThanOrEqual(3);
+    expect(buttons.filter((b) => b.className.includes('soc-primary')).length).toBe(0);
+    // And the chosen one is still marked — by the attribute the stylesheet
+    // reads, so the state is not carried by a colour at all.
+    expect(buttons.filter((b) => b.getAttribute('aria-pressed') === 'true').length).toBe(1);
+  });
+
+  it('prints a note’s exact moment, not only how long ago it was', async () => {
+    // « 131d ago » is what the card printed for every note on a case more
+    // than a day old. A note is append-only because it OUTLIVES the
+    // investigation, and a number of days is not a record of when anything
+    // happened.
+    stub((u) =>
+      u.includes('/notes') ? { body: { alert_id: 'x', notes: [note({ created_at: '2026-08-23T12:10:00.000Z' })] } } : {});
+    const { container } = render(<CaseHuman alertCase={kase({ triage: triage() })} />);
+    await mounted();
+    const at = container.querySelector('.soc-note-at');
+    expect(at, 'the note carries an absolute stamp').toBeTruthy();
+    expect(at!.textContent).toContain('2026');
+    // The relative form stays beside it: it is what tells two notes apart at
+    // a glance, and it is a DIFFERENT element, so the rule that keeps the
+    // stamp's spelling cannot take it with it.
+    expect(container.querySelector('.soc-note-meta')!.textContent).toMatch(/ago|in /);
+  });
+
+  it('gives the provenance a word instead of printing the identifier', async () => {
+    // `created_by` is `console_self_declared` on every row until `S2.1`, and
+    // the rule around it uppercases what it is given: the card read « BY
+    // CONSOLE_SELF_DECLARED », a pipeline identifier shown raw and dressed as
+    // a username. `CLARITY.md` § 5.
+    stub((u) =>
+      u.includes('/notes') ? { body: { alert_id: 'x', notes: [note({ created_by: 'console_self_declared' })] } } : {});
+    render(<CaseHuman alertCase={kase({ triage: triage() })} />);
+    await mounted();
+    expect(screen.getByText(new RegExp(H.noteBy(H.provenance.console_self_declared!)))).toBeTruthy();
+    expect(screen.queryByText(/console_self_declared/)).toBeNull();
+  });
+
+  it('renders a provenance it has no word for AS IT CAME', async () => {
+    // The other half of the same rule, and what a note written by a signed-in
+    // approver will land on once `S2.1` exists.
+    stub((u) =>
+      u.includes('/notes') ? { body: { alert_id: 'x', notes: [note({ created_by: 'oidc:alice' })] } } : {});
+    render(<CaseHuman alertCase={kase({ triage: triage() })} />);
+    await mounted();
+    expect(screen.getByText(/oidc:alice/)).toBeTruthy();
+    expect(screen.queryByText(/undefined/)).toBeNull();
+  });
+
+  it('keeps the stamp out of the uppercase rule that wraps it', async () => {
+    // `text-transform` REWRITES what it is given — the trap that made the
+    // console name a file that does not exist. Claimed over the stylesheet,
+    // because jsdom applies no cascade; and the selector names its parent,
+    // since both classes are (0,1,0) and source order is not a thing to rest
+    // on.
+    const css = readFileSync(join(import.meta.dirname, '..', 'styles.css'), 'utf8');
+    expect(css).toMatch(/\.soc-note-meta\s+\.soc-note-at\s*\{[^}]*text-transform:\s*none/);
+    expect(css).toMatch(/\.soc-note-meta\s*\{[^}]*text-transform:\s*uppercase/);
   });
 });
 

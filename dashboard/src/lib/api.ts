@@ -558,6 +558,27 @@ export function timeAgo(iso: string, locale: string = currentLocale()): string {
   return rtf.format(-Math.floor(hours / 24), 'day');
 }
 
+/**
+ * The exact moment, spelled out — for a record somebody will read as evidence.
+ *
+ * `timeAgo` is the right thing on a queue, where a row is SCANNED: "3h ago"
+ * answers *is this fresh* in one glance. It is the wrong thing on an
+ * investigation note, which is append-only precisely so that it outlives the
+ * investigation — and "131d ago" is not a record of when anything happened.
+ * Measured on the rendered card before this existed: every note on a case more
+ * than a day old printed a number of days and no date at all.
+ *
+ * Both are shown on a note, because they answer different questions and the
+ * relative one is still what tells two notes apart at a glance.
+ */
+export function stamp(iso: string, locale: string = currentLocale()): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleString(locale, {
+    year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit',
+  });
+}
+
 export function clock(iso: string, locale: string = currentLocale()): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';

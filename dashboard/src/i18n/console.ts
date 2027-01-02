@@ -570,6 +570,18 @@ export interface ConsoleDictionary {
      * cap, and this panel prints that sentence with the text still in the box.
      */
     noteBy: (who: string) => string;
+    /**
+     * WHO the server says wrote it, in words rather than as the identifier.
+     *
+     * `created_by` is a PROVENANCE and never a person (`D13`): it is
+     * `console_self_declared` on every row until `S2.1` can sign somebody in.
+     * Printed raw it read « BY CONSOLE_SELF_DECLARED » on the card — a
+     * pipeline identifier shown raw, which `CLARITY.md` § 5 refuses, and
+     * uppercased by the rule around it into something that looks like a
+     * username. A value outside this catalogue is rendered AS IT CAME, which
+     * is the other half of that rule.
+     */
+    provenance: Record<string, string>;
   };
 
   metrics: {
@@ -1886,7 +1898,9 @@ const EN: ConsoleDictionary = {
     notesTitle: 'Investigation notes',
     notesNote:
       'What anybody worked out on this case, oldest first. A note cannot be edited or deleted once it '
-      + 'is written — retracting one means writing a second.',
+      + 'is written — retracting one means writing a second. Notes are attributed to this console and '
+      + 'not to a person: access is protected by one password and nobody signs in, so the console '
+      + 'records what it can stand behind rather than a name it never checked.',
     notesCount: (n) => (n === 1 ? '1 note' : `${n} notes`),
     notesLoading: 'Reading the notes…',
     noNotes: 'Nobody has written a note on this case.',
@@ -1898,6 +1912,15 @@ const EN: ConsoleDictionary = {
     noteAdded: 'Note added.',
     noteFailed: 'Could not add the note.',
     noteBy: (who) => `by ${who}`,
+    provenance: {
+      // SHORT, because the line that holds it is uppercased mono: a SENTENCE
+      // in all capitals is the thing `CLARITY.md` cites against all-caps
+      // headings, and « BY THIS CONSOLE — NOBODY IS SIGNED IN » was it,
+      // measured on the rendered card. The fact stays in the clear and the
+      // explanation moves behind the block's own disc, which is the move this
+      // whole file is for.
+      console_self_declared: 'this console',
+    },
   },
 
   metrics: {

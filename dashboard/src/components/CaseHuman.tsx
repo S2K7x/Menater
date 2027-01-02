@@ -43,7 +43,7 @@
 import { useEffect, useState } from 'react';
 
 import type { AlertCase, CaseNote, TriageStatus } from '../lib/types.ts';
-import { api, ApiError, timeAgo } from '../lib/api.ts';
+import { api, ApiError, stamp, timeAgo } from '../lib/api.ts';
 import { useI18n } from '../i18n/context.tsx';
 import { Announce, Explain } from './Guidance.tsx';
 import { Icon } from './Icon.tsx';
@@ -232,12 +232,20 @@ export function CaseHuman({ alertCase }: { alertCase: AlertCase }) {
               </span>
             </p>
             <TriageWhen at={held.changed_at} />
-            <div className="soc-actions">
+            {/* `soc-claim-set` carries no style of its own: it is what names
+                this group as the STATUS PICKER, so a claim about it cannot
+                accidentally be read over the notes form's own `soc-actions`
+                one block down. */}
+            <div className="soc-actions soc-claim-set">
               {STATUS_ORDER.map((s) => (
                 <button
                   key={s}
                   type="button"
-                  className={s === held.status ? 'soc-primary' : 'soc-secondary'}
+                  // All three are `soc-secondary`; the chosen one is marked by
+                  // `aria-pressed`, which the stylesheet reads. `soc-primary`
+                  // would fill it with `--accent`, and the accent means
+                  // something waits on a human.
+                  className="soc-secondary"
                   // The name says what the press DOES, and keeps the visible
                   // word inside it (WCAG 2.2 § 2.5.3). Three buttons on one
                   // screen whose visible words already differ — the extension
@@ -297,8 +305,25 @@ export function CaseHuman({ alertCase }: { alertCase: AlertCase }) {
               {notes.map((n) => (
                 <li key={n.id}>
                   <p className="soc-note-body">{n.body}</p>
+                  {/*
+                    THE EXACT MOMENT AND THE RELATIVE ONE, in that order. A
+                    note is append-only because it outlives the investigation,
+                    and « 131d ago » — measured on the rendered card — is not a
+                    record of when anything happened. The relative form stays
+                    beside it because it is what tells two notes apart at a
+                    glance.
+
+                    The provenance gets a WORD. `created_by` is
+                    `console_self_declared` on every row until `S2.1`, and the
+                    rule around this line uppercases what it is given, so the
+                    identifier read « BY CONSOLE_SELF_DECLARED » — a pipeline
+                    identifier shown raw, dressed as a username. A value the
+                    catalogue has no word for is rendered as it came.
+                  */}
                   <p className="soc-note-meta">
-                    {timeAgo(n.created_at)} · {h.noteBy(n.created_by)}
+                    <span className="soc-note-at">{stamp(n.created_at)}</span>
+                    {' · '}{timeAgo(n.created_at)}
+                    {' · '}{h.noteBy(h.provenance[n.created_by] ?? n.created_by)}
                   </p>
                 </li>
               ))}
