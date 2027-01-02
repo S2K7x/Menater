@@ -33,6 +33,7 @@ import { Icon } from './Icon.tsx';
 import { useI18n } from '../i18n/context.tsx';
 import { Confidence, severityClass } from './AlertQueue.tsx';
 import { Explain, Fold, Term } from './Guidance.tsx';
+import { CaseHuman } from './CaseHuman.tsx';
 
 const SOURCE_LABEL: Record<string, string> = {
   shodan: 'Shodan',
@@ -586,6 +587,23 @@ export function CaseView({
             <ApprovalPanel alertCase={c} onDone={onRefresh} />
           </section>
         ) : null}
+
+        {/*
+          S1.1 and S1.2 — the half of this case a person owns.
+
+          ALWAYS MOUNTED, unlike the three panels above it. Those are gated on
+          something the pipeline produced; this one is gated on nothing,
+          because "nobody has touched this case" and "nothing answered about
+          it" are both facts an analyst needs, and a block that appears only
+          once somebody has already claimed the case cannot be how the first
+          person claims it.
+
+          It sits UNDER the approval panel: approving a containment is the
+          thing with a clock on it, and the one screen this product exists to
+          get right. Taking a case is not urgent.
+        */}
+        <CaseHuman alertCase={c} />
+
 
         <section className="soc-panel">
           <span className="soc-kicker">{v.audit}</span>

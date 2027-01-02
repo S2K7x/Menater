@@ -106,8 +106,8 @@ Small, shippable increments — one per night. Milestones:
 |---|---|---|
 | **M0 — Foundation** | Pipeline (6 workflows, built-in engine), console (10 tabs), VulnPipe, two-tier contract, ingestion (push/pull/hybrid), tuning rules, assistant + MCP (read-only), Lookup, themes, English only, Docker, CI | ✅ done |
 | **M1 — The two halves talk (J0)** | J0.1–J0.9 ✅. Remaining: J0.4 third slice is a *store* (scan history), so it moves to M2 with V1.2 | ✅ **gate met 2026-12-28** — `docs/BACKLOG.md` has no open row tagged `M1`, checked row by row, and the one J0 item left was explicitly moved to M2 as `J0.4c` |
-| **M2 — Investigation workflow** | S1.1 case assignment & status · S1.2 investigation notes · V1.2 scan history & diff (new / fixed / still there) · J0.4 final slice on top of V1.2 · S1.5 alert correlation | ◐ **started 2026-12-28** — both human-axis slices are server-side and shipped: `S1.1`'s status (`D30`) and `S1.2`'s notes (`D31`). What is left of the two is ONE screen, and `S1.1`'s ASSIGNEE half, which needs an identity |
-| **M3 — Identity & trust** | S1.7 distinct roles (read / analyst / approver) · S2.1 authenticated approver (OIDC) · S2.3 asset criticality in the prompt · ~~threat model (Phase 4 gate)~~ ✅ 2026-12-27, which is also where § 2 of it records that there is ONE trust level behind the lock until S1.7 and S2.1 land | after M2 |
+| **M2 — Investigation workflow** | S1.1 case assignment & status · S1.2 investigation notes · V1.2 scan history & diff (new / fixed / still there) · J0.4 final slice on top of V1.2 · S1.5 alert correlation | ◐ **started 2026-12-28** — the human axis is COMPLETE store to screen: `S1.1`'s status (`D30`), `S1.2`'s notes (`D31`) and the one screen that carries both (`D35`, 2027-01-02). What is left of M2 is `V1.2`, `J0.4c` and `S1.5`, all Mondays; `S1.1`'s ASSIGNEE half needs an identity and moved to M3 |
+| **M3 — Identity & trust** | S1.7 distinct roles (read / analyst / approver) · S2.1 authenticated approver (OIDC) · S2.3 asset criticality in the prompt · ~~threat model (Phase 4 gate)~~ ✅ 2026-12-27, which is also where § 2 of it records that there is ONE trust level behind the lock until S1.7 and S2.1 land | after M2 — and it now also carries `S1.1`'s ASSIGNEE half, moved here 2027-01-02: WHICH analyst cannot be recorded by a console that identifies nobody |
 | **M4 — Reach** | V2.3 GitHub Action + pre-commit · V2.4 PR comment · V2.5 server-synced flaw statuses · C1.2 global search · C1.3 browser notifications · C1.5 density | after M3 |
 
 **M1 gate:** every J0 item is ✅ or explicitly moved, `docs/BACKLOG.md` has no
@@ -182,42 +182,44 @@ known vulnerabilities or broken versions justify a dependency change.
 
 *Updated by every night that moves the pipeline. One to three lines, never more.*
 
-1. **Phase 6 / M2's server side is DONE for the human axis, and what is left of
-   it is one SCREEN.** `S1.1`'s triage status shipped 2026-12-28 (`D30`) and
-   `S1.2`'s investigation notes shipped the same day (`D31`): `soc_case_note`,
-   append-only, with `GET`/`POST /api/cases/:id/notes` and a read that refuses
-   rather than answering an empty list. **What a next night takes, in order:**
-   (a) **the SCREEN, a Saturday, and it is ONE screen question carrying both** —
-   the triage control on the queue and the card, and the notes panel beside it.
-   `CLARITY.md` first, and `grep -n 'weakest sort weight' docs/traps.md` before
-   touching the ordering, because a triage `closed` must not bury a case the
-   pipeline is still working on. Two things it must not do: print `open` for
-   `triage: null`, and render an empty notes panel for a 503 — the route answers
-   `notes: []` only when the table ANSWERED, and every other state carries a
-   sentence the panel has to print. A note COUNT per case on the queue would
-   ride the snapshot the way `triage` does and belongs with that screen.
-   (b) **`V1.2`** scan history, the last Monday-shaped item in M2, which `J0.4c`
-   waits on. (c) **`S1.5`** alert correlation, also a Monday. The ASSIGNEE half
-   of `S1.1` — WHICH analyst — is not a night's: it needs an identity, so it is
-   `S1.7`/`S2.1` and a human's.
+1. **Phase 6 / M2's human axis is COMPLETE, store to screen, and what is left
+   of M2 is two Mondays.** The screen shipped 2027-01-02 (`D35`): the status
+   picker and the investigation-notes panel on the incident card, and the
+   human's claim on the queue, read-only. `S1.1`'s row is now `human: yes` and
+   carries only its ASSIGNEE half — WHICH analyst needs an identity, so it is
+   `S1.7`/`S2.1` and moves to M3. **What a next night takes, in order:**
+   (a) **`V1.2`** scan history and comparison, the larger of the two Mondays
+   left in M2, which `J0.4c` waits on. (b) **`S1.5`** alert correlation, the
+   other. **For whoever touches the card next**: the three distinctions it
+   holds are not decorations — `triage === null` is NOTHING ANSWERED and prints
+   *Not known* with the picker refused, `open` is an answer and prints *Nobody
+   has it*, and the notes route answers `notes: []` only when the table
+   ANSWERED, so every other state prints the server's sentence where the list
+   would have been. The guard is `triage ?? null` and never `=== null`: an
+   ABSENT field is `undefined`, and that crashed the whole incident card across
+   twenty of its existing claims.
 2. **Phase 7 / 11, a Saturday:** `B-27` — two headings named « Metrics » on the
    Metrics tab (the levels are right, the names collide, and the distinguishing
    word is already printed in the kicker beside it) and the two catalogue
    strings still saying *« shadow mode »* where `CLARITY.md` § 5 makes
    *watch-only mode* the interface's word. One wording pass; all three measured
    2026-12-19. **It is now the only Saturday row that is not a decision.**
-3. **Phase 7 / 11, a Saturday — and the contrast ledger is now complete.**
-   `B-31` and `B-34` are closed: every pill tone carries its own ground and the
-   pair is measured on the six palettes (`D28`), so **0 of 90 pill readings** on
-   the built console are under AA. The census that closed them measured
-   **3,314 readings over ten screens x six themes at 1280 px** and attributes
-   every one of the 786 remaining AA failures to three rows and no more:
-   `B-16` (`--accent` as text, 98 readings, **1.87 : 1 on the active tab
-   label**, and it is three themes rather than two), `B-35` (`--faint` held to a
-   3 : 1 floor it does not owe at 10–12 px, 648 readings, a human's), and
-   `B-36` (`--muted` on `--surface-2` in the sub-tab hint, 8 readings, the same
-   pair `B-34` closed, outside the pill family). `B-36` is the next one a night
-   may take; `B-16` is the loudest and is a human's.
+3. **Phase 7 / 11, a Saturday — and the contrast ledger has TWO new rows, both
+   found by hovering.** `B-31` and `B-34` are closed and **0 of 90 pill
+   readings** are under AA; the 12-26 census attributed its 786 failures to
+   `B-16` (98 readings, **1.87 : 1 on the active tab label**, a human's),
+   `B-35` (`--faint` held to a 3 : 1 floor it does not owe at 10–12 px, 648
+   readings, a human's) and `B-36` (`--muted` on `--surface-2`, 8 readings).
+   What 2027-01-02 added is that **the census measured the RESTING state**, and
+   two tokens fail only with the pointer on the row: measured on the built
+   console over 888 readings, `.soc-conf-value` reads **3.79 punk · 3.85 blued
+   · 4.36 attck · 4.45 grayed** — `B-36`'s identical pair in a third place —
+   and `.soc-shadow-badge` reads **4.21 punk · 4.34 attck**. That is **`B-43`**,
+   and the instrument that cannot see either is **`B-42`**: the pair sweep is
+   keyed on the word `soc-pill` in a selector, so a marker that is not a pill
+   is measured by nothing — the mutation that puts `--faint` into `.soc-claim`
+   survived the entire 2,473-test suite. `B-36`, `B-42` and `B-43` are the
+   three Saturday rows that are not a human's.
 4. **Phase 4 is CLOSED** (`B-TM1`, 2026-12-27) and `B-37`, the row it left
    behind, closed 2026-12-29 — so § 5 of the threat model is **nine lines, and
    none of the nine is a nightly's alone any more.** What `B-37` settled is

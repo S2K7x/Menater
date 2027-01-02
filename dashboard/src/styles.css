@@ -296,6 +296,29 @@ code { font-family: var(--mono); }
   color: var(--faint); margin-right: 4px;
 }
 
+/* S1.1 — the human's claim, under the pipeline's state, in the same cell.
+   Written HERE, beside `.soc-cell-dwell`, because it is the same move: a
+   second fact under the first, in the column that answers the same question.
+
+   IT CARRIES NO COLOUR, AND THAT IS MEASURED RATHER THAN CHOSEN. A queue row
+   paints four different grounds — `--surface` at rest, `--surface-2` under the
+   pointer, `--panel` selected AND in card mode at 320 px — so a token that
+   carries text here is read against all four, which is the whole of `B-31`
+   (`D28`). Measured over the six palettes on the worst of the four: `--fg`
+   6.45, `--green` 4.56, and EVERY other candidate under AA — `--blue` 4.21,
+   `--orange` 4.26, `--red` 3.78, `--muted` 3.79, `--grey` 2.97, `--faint`
+   2.63, `--accent` 1.34. `--green` is the one that would pass and CLARITY § 6
+   reserves it for earned good news, which "somebody has this case" is not. So
+   the marker is `--fg` with a border: the word is the claim, and the only
+   thing the rule asserts is emphasis. The border says nothing of its own and
+   is the same `--line-strong` the panels and rows already draw with. */
+.soc-cell-claim { margin-top: 5px; }
+.soc-claim {
+  display: inline-block; padding: 1px 6px; border: 1px solid var(--line-strong);
+  font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--fg);
+}
+
 /* --- J0.4 : one system, everything that threatens it ----------------------
    The Alerts tab's second view, written next to its first and well before the
    media blocks lower down: a rule appended at the END of this sheet would
@@ -660,6 +683,48 @@ code { font-family: var(--mono); }
 }
 .soc-approval-field p { margin: 0; font-size: 0.86rem; }
 
+/* --- S1.1 / S1.2 : the half of a case a person owns ----------------------
+   Written next to the approval panel because that is where it is rendered,
+   and it borrows nothing from it: an approval is the accent's one job in this
+   stylesheet — something waiting on a human — and taking a case waits on
+   nobody.
+
+   `--muted` AND NOT `--faint` on every secondary line here, which is a
+   measurement and not a preference: on `--panel`, the ground every panel of
+   the card paints, `--faint` reads 3.42 acme · 3.84 grayed · 3.87 dark · 4.22
+   punk, i.e. under AA on four of the six themes at these sizes (`B-35`, 648
+   readings, a human's). `--muted` on the same ground is 6.00 to 8.14. A new
+   screen must not add to that count while the token's floor is being argued
+   about. */
+.soc-claim-now, .soc-claim-unknown { margin: 0 0 6px; }
+.soc-claim-when, .soc-claim-why, .soc-notes-count {
+  margin: 0 0 12px; font-size: 0.78rem; color: var(--muted);
+}
+
+.soc-notes { list-style: none; padding: 0; margin: 0 0 16px; }
+.soc-notes li {
+  border-left: 2px solid var(--line-strong); padding: 0 0 0 12px; margin-bottom: 14px;
+}
+/* A note is what somebody TYPED. It keeps its spelling and its line breaks,
+   and it is the one string on this card the console did not write — so it
+   wraps at any point rather than flooring the column with a pasted hostname
+   or a 4,000-character paragraph with no space in it. */
+.soc-note-body {
+  margin: 0 0 4px; font-size: 0.86rem; color: var(--fg);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.soc-note-meta {
+  margin: 0; font-family: var(--mono); font-size: 0.66rem;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted);
+}
+/* The exact moment keeps its own spelling. `text-transform` REWRITES what it
+   is given, and a locale's month abbreviation is not all capitals — the same
+   trap `PASTE INTO /VAR/OSSEC/ETC/OSSEC.CONF` paid for, on a value a reader
+   compares against a log. Named with its parent, because a bare modifier
+   class is (0,1,0) and `.soc-note-meta` is (0,1,0) too: the later rule would
+   win by source order alone, which is not a thing to rely on. */
+.soc-note-meta .soc-note-at { text-transform: none; }
+
 .soc-field { display: block; margin-bottom: 12px; }
 .soc-field span {
   display: block; font-family: var(--mono); font-size: 0.72rem;
@@ -690,6 +755,26 @@ code { font-family: var(--mono); }
   display: inline-flex; align-items: center; gap: 10px; text-decoration: none;
 }
 .soc-secondary:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+/* The CHOSEN member of a segmented control — S1.1's status picker.
+
+   NOT `.soc-primary`, and not `.soc-chip[aria-pressed]` either, which are the
+   two shapes already in this sheet. `.soc-primary` fills with `--accent`, and
+   rule 4 reserves the accent for SOMETHING WAITING ON A HUMAN: on a card whose
+   approval panel is bordered in it, a solid accent block that is only "this is
+   the current status" says the case wants you when it does not — plainly
+   visible on the rendered screen, where it was the loudest thing in the
+   column. `.soc-chip[aria-pressed]` paints the accent as TEXT, which is `B-16`
+   (1.87 : 1 on the active tab label, punk and dark) and would add readings to
+   a defect that is open and a human's.
+
+   So the chosen member is a FILL and no colour claim at all: `--fg` on
+   `--surface-2`, measured 6.45 : 1 at worst over the six palettes. The state
+   it marks is not carried by this rule alone — `aria-pressed` carries it to
+   assistive technology and the panel PRINTS the status as a value one element
+   above, which is what keeps WCAG 1.4.1 satisfied without a second colour. */
+.soc-secondary[aria-pressed='true'] {
+  background: var(--surface-2); border-color: var(--line-strong); color: var(--fg);
+}
 .soc-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* A rejection does not take red: it is not a security verdict, it is a

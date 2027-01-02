@@ -449,3 +449,92 @@ describe('a pill carries its own ground, measured on the six palettes', () => {
     expect(severities.filter((s) => !toned.has(s)), 'severities with no tone').toEqual([]);
   });
 });
+
+/**
+ * A QUEUE ROW PAINTS FOUR GROUNDS, AND THE SWEEP ABOVE REACHES NONE OF THEM
+ * UNLESS THE TEXT IS A PILL.
+ *
+ * `B-31` is the rule — *a tone's PAIR is measured, whatever the tone* — and
+ * the instrument that enforces it is keyed on the word `soc-pill` in a
+ * selector. `.soc-claim`, S1.1's marker for a case somebody has, is not a
+ * pill: it carries text of its own on whatever the row paints, which is the
+ * identical shape and outside the identical sweep. Measured, it is not
+ * academic — `B-36` is the same hole one element over (`.soc-subtab-hint`,
+ * `--muted` on `--surface-2`), and the mutation that puts `--faint` back into
+ * this rule SURVIVED the whole console suite while the browser read **80
+ * readings under AA** over six themes and two widths.
+ *
+ * So the pair is claimed here, and BOTH SIDES ARE READ OFF THE SHEET: the
+ * marker's colour out of its own rule, and the grounds out of the four rules
+ * that really paint a row — at rest (`.soc-panel`), under the pointer
+ * (`tr:hover`), selected (`tr[aria-selected]`) and in card mode at 320 px,
+ * where the responsive block gives every row a background of its own. A guard
+ * that spelt either side itself would agree with whatever it was written
+ * beside.
+ *
+ * What this does NOT buy is the general instrument: nothing here sweeps the
+ * family of small badges that are not pills. That is written down rather than
+ * implied — `B-42`.
+ */
+describe('a marker inside a queue row is measured against every ground the row paints', () => {
+  const sheet = readFileSync(join(root, 'src', 'styles.css'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '');
+
+  /** The `color` a rule sets, read out of the sheet by its selector. */
+  function colourOf(selector: string): string {
+    const rule = new RegExp(`(^|\\})\\s*${selector.replace(/[.[\]()*+?^$|\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`, 'm')
+      .exec(sheet);
+    expect(rule, `no rule for « ${selector} » in src/styles.css`).toBeTruthy();
+    const colour = /(?:^|[;{\s])color:\s*var\((--[a-z0-9-]+)\)/.exec(rule![2]);
+    expect(colour, `« ${selector} » sets no colour token`).toBeTruthy();
+    return colour![1];
+  }
+
+  /** The `background` a rule sets, same reading, same sheet. */
+  function groundOf(selector: string): string {
+    const rule = new RegExp(`${selector.replace(/[.[\]()*+?^$|\\'=]/g, '\\$&')}\\s*\\{([^}]*)\\}`)
+      .exec(sheet);
+    expect(rule, `no rule for « ${selector} » in src/styles.css`).toBeTruthy();
+    const ground = /(?:^|[;{\s])background:\s*var\((--[a-z0-9-]+)\)/.exec(rule![1]);
+    expect(ground, `« ${selector} » paints no ground`).toBeTruthy();
+    return ground![1];
+  }
+
+  const GROUNDS: Array<[string, string]> = [
+    ['at rest, on the panel', groundOf('.soc-panel')],
+    ['under the pointer', groundOf('.soc-queue tbody tr:hover')],
+    ['selected', groundOf(".soc-queue tbody tr[aria-selected='true']")],
+    // The responsive block. Matched on the `margin-bottom` beside it, because
+    // `.soc-queue tr` also appears in the display rule one line above.
+    ['in card mode at 320 px', (() => {
+      const m = /\.soc-queue tr \{([^}]*margin-bottom[^}]*)\}/.exec(sheet);
+      expect(m, 'the narrow-width row rule was not found').toBeTruthy();
+      const g = /background:\s*var\((--[a-z0-9-]+)\)/.exec(m![1]);
+      expect(g, 'the narrow-width row paints no ground').toBeTruthy();
+      return g![1];
+    })()],
+  ];
+
+  it('the sweep found the marker and all four grounds', () => {
+    // A sweep that finds nothing must not pass, and three grounds is the
+    // number that let `B-31` sit under AA for months.
+    expect(GROUNDS.length, 'grounds a queue row can paint').toBe(4);
+    expect(new Set(GROUNDS.map(([, g]) => g)).size, 'distinct grounds').toBeGreaterThanOrEqual(3);
+    expect(colourOf('.soc-claim')).toMatch(/^--/);
+  });
+
+  it.each(THEMES)('%s: the claim clears AA on every one of them', (theme) => {
+    const t = tokensOf(theme);
+    const fg = t.get(colourOf('.soc-claim'));
+    expect(fg, `${colourOf('.soc-claim')} missing from « ${theme} »`).toBeTruthy();
+    const under: string[] = [];
+    for (const [where, token] of GROUNDS) {
+      const bg = t.get(token);
+      expect(bg, `${token} missing from « ${theme} »`).toBeTruthy();
+      const read = ratio(fg!, bg!);
+      // 10.56 px uppercase mono: ordinary text, so AA asks 4.5.
+      if (read < 4.5) under.push(`.soc-claim ${where} (${token}) = ${read.toFixed(2)}`);
+    }
+    expect(under, `readings under 4.5:1 in « ${theme} »`).toEqual([]);
+  });
+});

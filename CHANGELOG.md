@@ -13,6 +13,14 @@ since 2026-08-18) and in `docs/archive/ROADMAP-detail.md`.
 ## [Unreleased]
 
 ### Added
+- S1.1 / S1.2 — the half of a case a HUMAN owns reaches the screen: a status
+  picker and an investigation-notes panel on the incident card, and the human's
+  claim beside the pipeline's state on the triage queue. Three states are kept
+  apart rather than collapsed — a status the store answered, a status nothing
+  answered about (the card says so and refuses the picker, since the write
+  cannot land either), and a notes read that failed, which prints the server's
+  reason where the list would have been instead of an empty panel.
+  ([2027-01-02](docs/nightly-log/2027-01-02.md))
 - B-38 — every relative markdown link in this repository is resolved on every
   `npm test`: 180 documents, 241 link-shaped sites, 206 relative links, and a
   failure that names the path the link actually points at rather than the path
@@ -172,6 +180,18 @@ since 2026-08-18) and in `docs/archive/ROADMAP-detail.md`.
   ([2026-12-18](docs/nightly-log/2026-12-18.md))
 
 ### Changed
+- B-42 (part) — `themes.test.ts` measures `.soc-claim` against every ground a
+  queue row really paints, both sides read off the stylesheet. The pill sweep
+  cannot reach anything that is not a pill, and the mutation that put `--faint`
+  back into that rule survived the whole console suite while the browser read
+  80 readings under AA. ([2027-01-02](docs/nightly-log/2027-01-02.md))
+- The browser smoke waits for a screen to go QUIET before it counts
+  disclosures, and allows the notes route's 503 through a probe resolved
+  against the running server. `inflight > 0` answers *is a request open now*,
+  which is also what it reads before a screen has asked for anything: Settings
+  was counted with 1 disclosure instead of 5, and six kilobytes of eager chunk
+  were enough to trip a race that had been there all along.
+  ([2027-01-02](docs/nightly-log/2027-01-02.md))
 - Project management moved to the SDLC pipeline structure: `ROADMAP.md`
   (short), `docs/DEVELOPMENT-PLAN.md`, `docs/BACKLOG.md`, `DECISIONS.md`,
   `docs/nightly-log/`, this file. `CLAUDE.md` cut from 543 KB to a short

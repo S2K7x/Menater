@@ -23,7 +23,7 @@
  */
 
 import type { Locale } from './dictionary.ts';
-import type { CaseRepository, CaseState, TerminalReason } from '../lib/types.ts';
+import type { CaseRepository, CaseState, TerminalReason, TriageStatus } from '../lib/types.ts';
 
 export interface ConsoleDictionary {
   nav: {
@@ -255,6 +255,17 @@ export interface ConsoleDictionary {
     fresh: string;
     freshTitle: string;
     /**
+     * S1.1 on the queue — the human's claim, beside the pipeline's state.
+     *
+     * ONLY A CLAIM IS PRINTED. `open` is the resting state of the table and a
+     * word saying so on forty rows names nothing, while `null` — nothing
+     * answered — is a fact about the whole screen rather than about a row, and
+     * the Health block already carries its sentence (`findingTriageUnreadable`).
+     * What a scanning analyst needs from this column is the exception: this one
+     * is taken, or a person has filed it. `D35`.
+     */
+    claimTitle: string;
+    /**
      * En-tetes de la table.
      *
      * CINQ colonnes sont affichees, mais les huit libelles restent : trois
@@ -483,6 +494,94 @@ export interface ConsoleDictionary {
       expired: string;
       noReason: string;
     };
+  };
+
+  /**
+   * S1.1 and S1.2 on screen — the half of a case a HUMAN owns.
+   *
+   * ==========================================================================
+   * EVERY SENTENCE HERE EXISTS TO KEEP TWO ABSENCES APART
+   *
+   * The pipeline's own state is derived from the journal and is never missing.
+   * These two are, and in two different ways, so the catalogue carries a
+   * sentence for each rather than letting a render fall through to the
+   * reassuring one:
+   *
+   *   `unknown`       `AlertCase.triage` is `null` — NOTHING ANSWERED. No
+   *                   database, the sample set, or a `soc_case_triage` the
+   *                   read could not reach. It is NOT `open`, which is a read
+   *                   that answered and holds no claim (`D30`), and printing
+   *                   "nobody is working on this" over a table nobody queried
+   *                   is this product's first trap family on its own newest
+   *                   column.
+   *
+   *   `notesUnread`   the notes route answered anything but 200. The server
+   *                   names the reason and the panel PRINTS it: an empty notes
+   *                   panel reads as *nobody has worked on this case*, which
+   *                   is the positive claim `D31` reserves for a table that
+   *                   answered.
+   *
+   * `noNotes` is therefore the one sentence here that may only be reached from
+   * a 200, and it says what it covers — the same rule `NothingFound` applies
+   * everywhere else in this console.
+   * ==========================================================================
+   */
+  caseHuman: {
+    /** The card's block: who has this case, and what they worked out. */
+    kicker: string;
+    triageTitle: string;
+    triageNote: string;
+    /** Typed from the union, so a fourth status cannot ship without a word. */
+    statuses: Record<TriageStatus, string>;
+    /** What each button DOES, read before it is pressed. */
+    setTo: (status: string) => string;
+    /** The status as it stands, and when a human last moved it. */
+    claimedAt: (when: string) => string;
+    neverClaimed: string;
+    /** `triage === null`: nothing answered, and the reason is not this card's. */
+    unknown: string;
+    unknownWhy: string;
+    saving: string;
+    saved: (status: string) => string;
+    saveFailed: string;
+    notesTitle: string;
+    notesNote: string;
+    /** The fold's own count, so it says what is inside without being opened. */
+    notesCount: (n: number) => string;
+    notesLoading: string;
+    /** Reachable from a 200 and from nothing else. */
+    noNotes: string;
+    notesUnread: string;
+    noteLabel: string;
+    notePlaceholder: string;
+    noteAdd: string;
+    noteAdding: string;
+    noteAdded: string;
+    noteFailed: string;
+    /**
+     * NO LENGTH CAP IS SPELT ON THIS SIDE, and that is the decision rather
+     * than an omission (`D35`). `NOTE_MAX_CHARS` is declared in
+     * `server/case-notes.ts` and asserted against the database's own CHECK in
+     * both directions; a third copy here would be a third thing to keep in
+     * step, and the two remedies that avoid one are both worse — `maxLength`
+     * on the textarea truncates SILENTLY, which is data loss dressed as a
+     * limit, and a counter needs the number. An over-long note is refused by
+     * the one place that owns it, in a sentence naming both the length and the
+     * cap, and this panel prints that sentence with the text still in the box.
+     */
+    noteBy: (who: string) => string;
+    /**
+     * WHO the server says wrote it, in words rather than as the identifier.
+     *
+     * `created_by` is a PROVENANCE and never a person (`D13`): it is
+     * `console_self_declared` on every row until `S2.1` can sign somebody in.
+     * Printed raw it read « BY CONSOLE_SELF_DECLARED » on the card — a
+     * pipeline identifier shown raw, which `CLARITY.md` § 5 refuses, and
+     * uppercased by the rule around it into something that looks like a
+     * username. A value outside this catalogue is rendered AS IT CAME, which
+     * is the other half of that rule.
+     */
+    provenance: Record<string, string>;
   };
 
   metrics: {
@@ -1592,6 +1691,7 @@ const EN: ConsoleDictionary = {
     sortRecent: 'Arrival order',
     fresh: 'new',
     freshTitle: 'Arrived less than ten minutes ago.',
+    claimTitle: 'A person has claimed or filed this case.',
     columns: {
       state: 'State',
       alert: 'Alert',
@@ -1769,6 +1869,57 @@ const EN: ConsoleDictionary = {
       rejectedBy: (who) => `Declined by ${who}`,
       expired: 'Expired with no answer — escalated, nothing was run',
       noReason: 'No reason given.',
+    },
+  },
+
+  caseHuman: {
+    kicker: 'Handled by',
+    triageTitle: 'Who has this case',
+    triageNote:
+      'The pipeline state above says where the machine got to. This one says whether a person has '
+      + 'picked the case up, and it is the only thing that stops two analysts working the same alert. '
+      + 'It is claimed by whoever presses, not by a name: this console protects access and identifies '
+      + 'nobody, so every claim is recorded as the console itself until an approver can sign in.',
+    statuses: {
+      open: 'Nobody has it',
+      in_progress: 'In progress',
+      closed: 'Closed by hand',
+    },
+    setTo: (status) => `Set to: ${status}`,
+    claimedAt: (when) => `Last moved ${when}.`,
+    neverClaimed: 'Never claimed.',
+    unknown: 'Not known',
+    unknownWhy:
+      'Nothing answered about this case: no database is configured, or the triage table could not be '
+      + 'read. That is not the same as nobody having it — the Health tab names the reason.',
+    saving: 'Saving…',
+    saved: (status) => `Saved: ${status}.`,
+    saveFailed: 'Could not save the status.',
+    notesTitle: 'Investigation notes',
+    notesNote:
+      'What anybody worked out on this case, oldest first. A note cannot be edited or deleted once it '
+      + 'is written — retracting one means writing a second. Notes are attributed to this console and '
+      + 'not to a person: access is protected by one password and nobody signs in, so the console '
+      + 'records what it can stand behind rather than a name it never checked.',
+    notesCount: (n) => (n === 1 ? '1 note' : `${n} notes`),
+    notesLoading: 'Reading the notes…',
+    noNotes: 'Nobody has written a note on this case.',
+    notesUnread: 'The notes could not be read.',
+    noteLabel: 'Add a note',
+    notePlaceholder: 'What you checked, and what it showed…',
+    noteAdd: 'Add the note',
+    noteAdding: 'Adding…',
+    noteAdded: 'Note added.',
+    noteFailed: 'Could not add the note.',
+    noteBy: (who) => `by ${who}`,
+    provenance: {
+      // SHORT, because the line that holds it is uppercased mono: a SENTENCE
+      // in all capitals is the thing `CLARITY.md` cites against all-caps
+      // headings, and « BY THIS CONSOLE — NOBODY IS SIGNED IN » was it,
+      // measured on the rendered card. The fact stays in the clear and the
+      // explanation moves behind the block's own disc, which is the move this
+      // whole file is for.
+      console_self_declared: 'this console',
     },
   },
 

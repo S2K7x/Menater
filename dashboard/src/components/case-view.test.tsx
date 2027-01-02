@@ -376,9 +376,18 @@ describe('an approval still waiting for an answer', () => {
      * something of its own. The red half of the change is in
      * `server/approval-route.test.ts`, where the field did not exist.
      */
+    /*
+     * `seen` collects the APPROVAL requests and not every request the card
+     * makes, since S1.2's panel reads `GET /api/cases/:id/notes` when the card
+     * mounts. The claim is unchanged and so is its exactness — it is about the
+     * address this panel posts to, built out of `approval.execution_id` and
+     * nothing else — and the notes read has claims of its own in
+     * `case-human.test.tsx`. Widening this to "every request" would make it a
+     * second, vaguer test of the whole card.
+     */
     const seen: string[] = [];
     vi.stubGlobal('fetch', async (url: unknown) => {
-      seen.push(String(url));
+      if (String(url).includes('/api/approvals/')) seen.push(String(url));
       return new Response(JSON.stringify({ ok: true, detail: 'Decision relayed to the pipeline.' }), {
         status: 200, headers: { 'Content-Type': 'application/json' },
       });
@@ -407,9 +416,18 @@ describe('an approval still waiting for an answer', () => {
      * 404, reported to the operator as a decision that did not land. Refusing
      * is right; what was wrong is that the field was never filled.
      */
+    /*
+     * `seen` collects the APPROVAL requests and not every request the card
+     * makes, since S1.2's panel reads `GET /api/cases/:id/notes` when the card
+     * mounts. The claim is unchanged and so is its exactness — it is about the
+     * address this panel posts to, built out of `approval.execution_id` and
+     * nothing else — and the notes read has claims of its own in
+     * `case-human.test.tsx`. Widening this to "every request" would make it a
+     * second, vaguer test of the whole card.
+     */
     const seen: string[] = [];
     vi.stubGlobal('fetch', async (url: unknown) => {
-      seen.push(String(url));
+      if (String(url).includes('/api/approvals/')) seen.push(String(url));
       return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } });
     });
 

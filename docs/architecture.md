@@ -470,6 +470,50 @@ is a prefix match, so the notes block is matched BEFORE it — below it, the car
 answers `Case NOTE-1/notes not found`, naming an identifier nobody sent. Both
 sub-resource routes of a case sit above the card for that reason.
 
+### The screen both halves share — the control on the card, the fact on the queue
+
+`src/components/CaseHuman.tsx`, mounted by `CaseView` under the approval panel
+and **always**: "nobody has touched this case" is a fact an analyst needs, and a
+block that appeared only once somebody had claimed the case could not be how the
+first person claims it. One panel with two blocks, because the two answer one
+question between them — *has anybody worked this case, and what did they find* —
+and an analyst asks it once.
+
+**Three states, three sentences, and the reassuring one is never the fallback.**
+`triage === null` means NOTHING ANSWERED and prints *Not known*; `open` means
+the table answered and holds no claim, and prints *Nobody has it*; a notes read
+that failed prints the SERVER's reason where the list would have been. The guard
+is `triage ?? null` and never `=== null`, because an absent field is `undefined`
+and the branch that prints a status then runs on it — that crashed the whole
+incident card across twenty of its existing claims, and there is a trap row for
+it. The same family one layer out: `call()` casts the parsed body, so a 200
+carrying no `notes` array is refused rather than rendered as an empty list.
+
+**The picker is refused when nothing answered; the note form is not.** With no
+triage store the write answers 503 and with an unreadable table it throws, so the
+press cannot land either way — `CredentialStatus.locked`'s rule, *offering an
+input the server will refuse is worse than offering none*. A table the console
+could not `SELECT` from may still take an `INSERT`, so the note form stays and
+the refusal names itself.
+
+**On the queue the human's claim is a FACT and never a control** (`D35`). The
+rows are clickable, so a write control inside one needs `stopPropagation` to work
+at all and a mis-press claims somebody else's case in a table granting no
+`DELETE`. What is printed is only a CLAIM — `open` is the resting state of almost
+every row and a word saying so names nothing, while *nothing answered* is a fact
+about the install that the Health block already carries once per screen
+(`findingTriageUnreadable`). The word comes from the card's own catalogue, so the
+two screens cannot drift into two spellings of one status.
+
+**The marker carries no colour, and that is measured.** A queue row paints four
+grounds — `--surface` at rest, `--surface-2` under the pointer, `--panel`
+selected and again in card mode at 320 px — so a token carrying text there is
+read against all four (`B-31`, `D28`). Over the six palettes only `--fg` (6.45)
+and `--green` (4.56) clear AA on the worst of them, and `CLARITY.md` § 6 reserves
+green for earned good news. `themes.test.ts` claims that pair against all four
+grounds, both sides read off the stylesheet; the pill sweep beside it cannot,
+because it is keyed on `soc-pill` in a selector (`B-42`).
+
 ### The in-console assistant
 
 A docked chat panel (`src/components/Assistant.tsx`, `server/assistant/`) that
